@@ -4,9 +4,10 @@
 
 import { useMemo } from "react";
 import { Bar, BarChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
-import { useDashboard } from "../state";
+import { useDashboard } from "../dashboardContext";
 import { extractLlmCalls, summarizeCost } from "../lib/cost";
-import { AXIS_LINE, AXIS_TICK, BarList, ChartCard, EmptyState, GRID_STROKE, StatCard, VizLegend, VizTooltip } from "../components/viz";
+import { BarList, ChartCard, EmptyState, StatCard, VizLegend, VizTooltip } from "../components/viz";
+import { AXIS_LINE, AXIS_TICK, GRID_STROKE } from "../components/vizConfig";
 import { assignSlots, seriesColor, OTHER_LIGHT, OTHER_DARK } from "../palette";
 import { useIsDark } from "../useTheme";
 import { compact, fmtMs, fmtWhen, pct, shortDay, shortId, usd } from "../lib/util";

@@ -5,9 +5,10 @@
 
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useDashboard } from "../state";
+import { useDashboard } from "../dashboardContext";
 import { summarizeExternalQuality, type PayloadField } from "../lib/quality";
-import { AXIS_LINE, AXIS_TICK, ChartCard, EmptyState, GRID_STROKE, StatCard, VizTooltip } from "../components/viz";
+import { ChartCard, EmptyState, StatCard, VizTooltip } from "../components/viz";
+import { AXIS_LINE, AXIS_TICK, GRID_STROKE } from "../components/vizConfig";
 import { seriesColor } from "../palette";
 import { useIsDark } from "../useTheme";
 import { fmtWhen, pct, shortDay, shortId } from "../lib/util";

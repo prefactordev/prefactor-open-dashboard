@@ -2,6 +2,7 @@
 // twin — tooltips enhance, they never gate), legend, and the tooltip readout.
 
 import { Fragment, useState, type ReactNode } from "react";
+import { DOW, type TableSpec } from "./vizConfig";
 
 // --- stat tile --------------------------------------------------------------
 
@@ -17,12 +18,7 @@ export function StatCard(props: { label: string; value: string; detail?: ReactNo
 
 // --- card with chart/table toggle ------------------------------------------
 
-export interface TableSpec {
-  columns: string[];
-  rows: Array<Array<string | number>>;
-  /** Column indexes to right-align (numbers). */
-  numeric?: number[];
-}
+export type { TableSpec } from "./vizConfig";
 
 export function ChartCard(props: { title: string; sub?: string; table?: TableSpec; children: ReactNode; legend?: ReactNode }) {
   const [view, setView] = useState<"chart" | "table">("chart");
@@ -168,7 +164,6 @@ export function BarList(props: { rows: Array<{ name: string; value: number; disp
 
 // One-hue sequential ramp (brand teal), light→dark, lightness-monotonic.
 const HEAT_RAMP = ["#c6f0e5", "#93e2cd", "#57cfae", "#14b491", "#0b8a70", "#075c4b"];
-const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function HourHeatmap({ cells, max }: { cells: number[][]; max: number }) {
   return (
@@ -201,14 +196,6 @@ export function HourHeatmap({ cells, max }: { cells: number[][]; max: number }) 
   );
 }
 
-export function heatmapTable(cells: number[][]): TableSpec {
-  return {
-    columns: ["Day", ...Array.from({ length: 24 }, (_, h) => String(h))],
-    rows: cells.map((row, d) => [DOW[d], ...row]),
-    numeric: Array.from({ length: 24 }, (_, i) => i + 1),
-  };
-}
-
 // --- empty state --------------------------------------------------------------
 
 export function EmptyState(props: { title: string; children: ReactNode }) {
@@ -221,8 +208,3 @@ export function EmptyState(props: { title: string; children: ReactNode }) {
     </div>
   );
 }
-
-// Recharts axis/grid defaults, spread onto elements for a recessive hairline look.
-export const AXIS_TICK = { fill: "var(--muted)", fontSize: 11 } as const;
-export const AXIS_LINE = { stroke: "var(--baseline)" } as const;
-export const GRID_STROKE = "var(--gridline)";

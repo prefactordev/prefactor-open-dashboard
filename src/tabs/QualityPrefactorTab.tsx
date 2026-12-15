@@ -4,24 +4,15 @@
 
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useDashboard } from "../state";
+import { useDashboard } from "../dashboardContext";
 import { summarizeNativeQuality } from "../lib/quality";
 import { hourOfWeekHeatmap, spansBySchemaByDay } from "../lib/activity";
-import {
-  AXIS_LINE,
-  AXIS_TICK,
-  ChartCard,
-  EmptyState,
-  GRID_STROKE,
-  heatmapTable,
-  HourHeatmap,
-  StatCard,
-  VizLegend,
-  VizTooltip,
-} from "../components/viz";
+import { ChartCard, EmptyState, HourHeatmap, StatCard, VizLegend, VizTooltip } from "../components/viz";
+import { AXIS_LINE, AXIS_TICK, GRID_STROKE, heatmapTable } from "../components/vizConfig";
 import { assignSlots, seriesColor, OTHER_DARK, OTHER_LIGHT, STATUS } from "../palette";
 import { useIsDark } from "../useTheme";
-import { ActionsChartCard, ActionsTile, useActions } from "../components/ActionsSection";
+import { ActionsChartCard, ActionsTile } from "../components/ActionsSection";
+import { useActions } from "../components/useActions";
 import { compact, fmtMs, fmtWhen, pct, shortDay, shortId } from "../lib/util";
 
 // Outcomes are state, so they wear status colors (with labels, never color alone).

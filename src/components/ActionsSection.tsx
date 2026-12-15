@@ -2,11 +2,11 @@
 // Action kinds are identity (who/what intervened), so they wear categorical
 // slots in fixed order; the same kind keeps the same color on both tabs.
 
-import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useDashboard } from "../state";
-import { ACTION_KINDS, summarizeActions, type ActionKind, type ActionsSummary } from "../lib/actions";
-import { AXIS_LINE, AXIS_TICK, ChartCard, GRID_STROKE, StatCard, VizLegend, VizTooltip } from "./viz";
+import { useDashboard } from "../dashboardContext";
+import { ACTION_KINDS, type ActionKind, type ActionsSummary } from "../lib/actions";
+import { ChartCard, StatCard, VizLegend, VizTooltip } from "./viz";
+import { AXIS_LINE, AXIS_TICK, GRID_STROKE } from "./vizConfig";
 import { seriesColor } from "../palette";
 import { useIsDark } from "../useTheme";
 import { compact, fmtWhen, pct, shortDay, shortId } from "../lib/util";
@@ -16,11 +16,6 @@ const KIND_LABEL: Record<ActionKind, string> = {
   killswitch: "killswitch",
   feedback: "human feedback",
 };
-
-export function useActions(): ActionsSummary {
-  const { spans, instances, windowStart, windowEnd } = useDashboard();
-  return useMemo(() => summarizeActions(spans, instances, windowStart, windowEnd), [spans, instances, windowStart, windowEnd]);
-}
 
 export function ActionsTile({ actions }: { actions: ActionsSummary }) {
   return (

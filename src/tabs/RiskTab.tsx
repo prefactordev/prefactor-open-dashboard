@@ -4,11 +4,13 @@
 
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useDashboard } from "../state";
+import { useDashboard } from "../dashboardContext";
 import { RISK_LEVELS, summarizeRisk } from "../lib/risk";
-import { AXIS_LINE, AXIS_TICK, BarList, ChartCard, EmptyState, GRID_STROKE, StatCard, VizLegend, VizTooltip } from "../components/viz";
+import { BarList, ChartCard, EmptyState, StatCard, VizLegend, VizTooltip } from "../components/viz";
+import { AXIS_LINE, AXIS_TICK, GRID_STROKE } from "../components/vizConfig";
 import { RISK_COLOR, RISK_ICON } from "../palette";
-import { ActionsChartCard, ActionsTile, useActions } from "../components/ActionsSection";
+import { ActionsChartCard, ActionsTile } from "../components/ActionsSection";
+import { useActions } from "../components/useActions";
 import { compact, fmtWhen, pct, shortDay } from "../lib/util";
 
 function RiskChip({ level }: { level: string }) {
