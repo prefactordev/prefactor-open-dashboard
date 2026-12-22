@@ -4,7 +4,7 @@
 
 ## How it was verified
 
-- [ ] `pnpm verify` passes (lint + typecheck + tests + build)
+- [ ] `pnpm verify` passes (lint + formatting + typecheck + build + tests)
 - [ ] Tested against `pnpm demo` (or a real account) where the change is visible
 - [ ] If this changes `/api/*` behaviour: the API regression tests in `tests/api.test.mjs` were updated **deliberately**, and the change is called out below
 - [ ] If this changes what the cache stores: `PROJECTION_VERSION` in `server/sync.mjs` was bumped

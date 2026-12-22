@@ -10,7 +10,7 @@ A local, open-source dashboard for your [Prefactor](https://prefactor.tech) agen
 
 ## Quick start
 
-You need [Node.js 22.13 or newer](https://nodejs.org) (`node --version` to check) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@12`). Nothing else — no database, no Docker, no account beyond the Prefactor one you already have.
+You need [Node.js 22.13 or newer](https://nodejs.org) (`node --version` to check) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@12`). Nothing else — no database, no Docker, no account beyond the Prefactor one you already have. If you use [mise](https://mise.jdx.dev), `mise trust && mise install` in the cloned folder gets you the exact versions of both.
 
 ```bash
 git clone https://github.com/prefactordev/prefactor-open-dashboard.git
@@ -24,6 +24,8 @@ Then open **http://localhost:8788**. The dashboard opens an **Admin** panel aski
 That's it. `pnpm start` builds the app the first time and serves it; later starts skip the build.
 
 > No git? Download the repository as a ZIP, unzip it, then run `pnpm install && pnpm start` in the folder.
+
+> Upgrading a copy you installed with npm? Install Node 22.13+ and pnpm as above, then run `git pull && pnpm install && pnpm start`. Your cache and saved token are kept.
 
 ### Try it without an account
 
@@ -218,15 +220,15 @@ Other honest notes: **cost is derived, not stored** (tokens × your price table)
 ## Development
 
 ```bash
-pnpm dev        # Vite dev server (localhost:5173) + API server, live reload
-pnpm demo       # full dashboard on synthetic data — no account needed
-pnpm verify     # the main CI gate: lint + formatting + typecheck + build + tests
-pnpm test           # the test suite alone (unit + sync engine + API regression)
-pnpm test:e2e   # Playwright browser smoke — boots demo mode itself
-pnpm shots      # regenerate the README screenshots from demo mode
-pnpm typecheck  # tsc --noEmit
-pnpm build      # typecheck + production build into dist/
-pnpm server     # API/sync server only, without the auto-build step
+pnpm dev       # Vite dev server (localhost:5173) + API server, live reload
+pnpm demo      # full dashboard on synthetic data — no account needed
+pnpm verify    # the main CI gate: lint + formatting + typecheck + build + tests
+pnpm test      # the test suite alone (unit + sync engine + API regression)
+pnpm test:e2e  # Playwright browser smoke — boots demo mode itself
+pnpm shots     # regenerate the README screenshots from demo mode
+pnpm typecheck # tsc --noEmit
+pnpm build     # typecheck + production build into dist/
+pnpm server    # API/sync server only, without the auto-build step
 ```
 
 Layout: `src/lib/*.ts` is pure aggregation over the cached snapshot (easy to test and to extend); `src/tabs/*` is one file per tab; `server/sync.mjs` owns all platform-API traffic; `src/palette.ts` + `src/styles.css` hold brand tokens and a series palette whose ORDER is the colorblind-safety mechanism (adjacent pairs are separated in both light and dark). If you change the hues, verify adjacent-pair separation rather than picking by eye.
