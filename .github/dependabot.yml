@@ -1,6 +1,6 @@
 # Weekly dependency PRs, grouped so routine bumps arrive as one reviewable PR
-# instead of ten. Versions must be at least a day old, matching pnpm's
-# default minimumReleaseAge. Security updates skip the wait and arrive individually.
+# instead of ten. Dependabot waits 3 days after a release by default.
+# Security updates skip the wait and arrive individually.
 version: 2
 updates:
   # "npm" covers pnpm; it reads pnpm-lock.yaml.
@@ -8,8 +8,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 1
     groups:
       dev-dependencies:
         dependency-type: development
@@ -25,14 +23,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 1
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 1
     ignore:
       # Change the Node major together with mise.toml and .nvmrc.
       - dependency-name: node
