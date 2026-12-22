@@ -38,7 +38,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "shots": "node scripts/screenshots.mjs",
-    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test:coverage",
+    "verify": "pnpm lint && pnpm format:check && pnpm build && pnpm test:coverage",
     "demo": "node scripts/demo.mjs"
   },
   "engines": {

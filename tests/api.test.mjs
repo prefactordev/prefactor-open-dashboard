@@ -179,6 +179,13 @@ describe("POST /api/config", () => {
     expect(res.status).toBe(400);
     expect(res.json.error).toMatch(/https/);
   });
+
+  it("rejects oversized bodies and keeps serving", async () => {
+    const res = await post({ token: "x".repeat(70 * 1024) });
+    expect(res.status).toBe(400);
+    expect(res.json.error).toMatch(/too large/);
+    expect((await rawGet(dash.port, "/api/config")).status).toBe(200);
+  });
 });
 
 describe("GET /api/data", () => {
@@ -339,7 +346,34 @@ describe("password gate", () => {
   });
 });
 
+describe("ALLOWED_HOSTS", () => {
+  it("admits listed hosts and localhost, and nothing else", async () => {
+    const hosted = await startDashboard({ ALLOWED_HOSTS: "dash.example.com", DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-hosts-")) });
+    try {
+      const status = async (host) => (await rawGet(hosted.port, "/api/config", { host })).status;
+      expect(await status("dash.example.com")).toBe(200);
+      expect(await status("dash.example.com:8443")).toBe(200);
+      expect(await status("localhost")).toBe(200);
+      expect(await status("evil.example.com")).toBe(403);
+    } finally {
+      hosted.child.kill();
+    }
+  });
+});
+
 describe("startup refusals", () => {
+  it("exits with a readable message when the port is taken", async () => {
+    const child = spawn(process.execPath, [join(ROOT, "server.mjs")], {
+      cwd: ROOT,
+      env: { ...process.env, PORT: String(dash.port), BIND_HOST: "", PREFACTOR_API_TOKEN: "x" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stderr.on("data", (c) => (output += c));
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(1);
+    expect(output).toMatch(/already in use/);
+  });
+
   it("refuses to bind beyond loopback without a password", async () => {
     const port = await freePort();
     const child = spawn(process.execPath, [join(ROOT, "server.mjs")], {

@@ -15,10 +15,10 @@ export default defineConfig({
       include: ["src/lib/**", "server/sync.mjs"],
       reporter: ["text", "lcov"],
       // Gates sit a few points under current reality (lib ≈99% lines,
-      // sync ≈74%) so they catch coverage COLLAPSE, not routine edits.
+      // sync ≈94%) so they catch coverage COLLAPSE, not routine edits.
       thresholds: {
         "src/lib/**": { statements: 95, branches: 85, functions: 95, lines: 95 },
-        "server/sync.mjs": { statements: 65, branches: 50, functions: 80, lines: 65 },
+        "server/sync.mjs": { statements: 88, branches: 75, functions: 92, lines: 90 },
       },
     },
   },

@@ -131,4 +131,16 @@ describe("summarizeCost", () => {
     expect(s.finishReasons[0]).toEqual({ reason: "stop", count: 2 });
     expect(s.finishReasons.find((r) => r.reason === "unknown")?.count).toBe(1);
   });
+
+  it("counts undated and unattributed calls in totals without inventing a day, agent, or run", () => {
+    const s = summarizeCost(
+      extractLlmCalls([llmSpan({ started_at: null, finished_at: null, agent_id: null, agent_instance_id: null })]),
+      "2026-08-01T00:00:00Z",
+      "2026-08-01T23:59:59Z",
+    );
+    expect(s.totalTokens).toBe(1500);
+    expect(s.byAgent).toEqual([]);
+    expect(s.tokensByDay).toHaveLength(1);
+    expect(s.tokensByDay[0]).toMatchObject({ prompt: 0, completion: 0 });
+  });
 });

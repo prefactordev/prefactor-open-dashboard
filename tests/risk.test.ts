@@ -112,4 +112,16 @@ describe("summarizeRisk", () => {
     expect(s.bySchema[0]).toMatchObject({ schema: "tool:payments", critical: 1 });
     expect(s.bySchema[1]).toMatchObject({ schema: "ai-sdk:llm", total: 2 });
   });
+
+  it("counts encoded spans that carry no label", () => {
+    const s = summarizeRisk([span({ sensitive_encoding: true })], ...WINDOW);
+    expect(s.sensitive.spansMarked).toBe(1);
+    expect(s.sensitive.spansEncoded).toBe(1);
+  });
+
+  it("scores undated spans without assigning them a day", () => {
+    const s = summarizeRisk([span({ risk_level: "high", risk_score: 80, started_at: null })], ...WINDOW);
+    expect(s.scoredSpans).toBe(1);
+    expect(s.byDay.every((d) => d.high === 0)).toBe(true);
+  });
 });
