@@ -257,9 +257,33 @@ describe("fetch horizon (90 days)", () => {
 });
 
 describe("projection shapes", () => {
+  it("reads the request/response shape, counting cached tokens in the prompt", async () => {
+    const [span] = rows("sp", "a1", 1, {
+      payload: { request: { model: "claude-opus-5-6" } },
+      result_payload: {
+        response: {
+          stop_reason: "toolUse",
+          usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 40, cache_creation_input_tokens: 10, total_tokens: 170 },
+        },
+      },
+    });
+    // A turn repeats the sum of its calls; reading it too would double the cost.
+    const turn = { ...rows("turn", "a1", 1)[0], payload: {}, result_payload: { usage: { input_tokens: 100, output_tokens: 20 } } };
+    up.spans.a1 = [span, turn];
+    const sync = newSync();
+    await round(sync);
+    const byId = Object.fromEntries(sync.snapshot(WINDOW()).spans.map((s) => [s.id, s.payload]));
+    expect(byId[span.id]).toEqual({
+      token_usage: { prompt_tokens: 150, completion_tokens: 20, total_tokens: 170, cache_read_tokens: 40, cache_write_tokens: 10 },
+      inputs: { ai: { model: { id: "claude-opus-5-6" } } },
+      outputs: { ai: { finishReason: { unified: "toolUse" } } },
+    });
+    expect(byId[turn.id].token_usage).toBeUndefined();
+  });
+
   it("reads the Anthropic-style model and stop reason, and object sensitive labels", async () => {
     const payload = {
-      inputs: { model: "claude-sonnet-5", secret: { $sensitive: "string", labels: [{ odd: 1 }], value: "hunter2" } },
+      inputs: { model: "claude-sonnet-5-6", secret: { $sensitive: "string", labels: [{ odd: 1 }], value: "hunter2" } },
       outputs: { stop_reason: "end_turn" },
       token_usage: {},
     };
@@ -271,7 +295,7 @@ describe("projection shapes", () => {
     expect(spans[0].sensitive_labels).toEqual(["unlabelled"]);
     expect(spans[0].payload).toEqual({
       token_usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
-      inputs: { ai: { model: { id: "claude-sonnet-5" } } },
+      inputs: { ai: { model: { id: "claude-sonnet-5-6" } } },
       outputs: { ai: { finishReason: { unified: "end_turn" } } },
     });
     expect(JSON.stringify(spans)).not.toContain("hunter2");

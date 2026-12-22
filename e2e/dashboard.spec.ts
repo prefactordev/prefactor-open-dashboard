@@ -98,7 +98,7 @@ test("hovering a chart shows a tooltip with formatted values", async ({ page }) 
   await chart.hover();
   const tooltip = chart.locator(".viz-tooltip");
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toContainText("claude-sonnet-5");
+  await expect(tooltip).toContainText("claude-sonnet-5-6");
   await expect(tooltip.locator(".v").first()).toHaveText(/^\$/);
 });
 
@@ -162,4 +162,17 @@ test("a failing server is reported, not shown as empty charts", async ({ page })
   await page.route("**/api/data?*", (route) => route.fulfill({ status: 500, body: "boom" }));
   await page.reload();
   await expect(page.getByText(/HTTP 500/)).toBeVisible();
+});
+
+test("every tab renders without breaking the content security policy", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (m) => {
+    if (/content security policy/i.test(m.text())) violations.push(m.text());
+  });
+  await page.reload();
+  for (const tab of ["Risk", "Quality · Prefactor", "Quality · Your evals", "Cost"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await expect(page.locator(".card").first()).toBeVisible();
+  }
+  expect(violations).toEqual([]);
 });

@@ -58,7 +58,7 @@ export function makeSyntheticAccount({ seed = 42, days = 14, now = Date.now() } 
     { id: "agent_billing", name: "Billing Reconciler", status: "active", type: "workflow", updated_at: new Date(now).toISOString() },
   ];
 
-  const models = ["claude-sonnet-5", "claude-haiku-4-5", "gpt-4o-mini", "in-house-7b"]; // last one is deliberately unpriced
+  const models = ["claude-sonnet-5-6", "claude-haiku-5-5", "gpt-6.1-terra", "in-house-7b"]; // last one is deliberately unpriced
   const riskLevels = ["low", "low", "low", "medium", "medium", "high", "critical"];
 
   const spansByAgent = new Map();
