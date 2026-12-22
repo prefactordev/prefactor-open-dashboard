@@ -107,18 +107,18 @@ Segments, not substrings: `ai-sdk:tool:approve_refund` is deliberately excluded,
 
 Everything is optional except the token, and the token is easiest to set from the Admin panel. To use a file instead, copy `.env.example` to `.env`:
 
-| Variable                    | Default                       | What it does                                                                                                     |
-| --------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `PREFACTOR_API_TOKEN`       | —                             | Your admin API token (or set it in the Admin panel)                                                              |
-| `PREFACTOR_API_HOST`        | `https://app.prefactorai.com` | Platform API host. Fixed in the Admin panel if set in the real environment, or if there's a `DASHBOARD_PASSWORD` |
-| `PORT`                      | `8788`                        | Port to serve on                                                                                                 |
-| `DATA_DIR`                  | `./data`                      | Where the cache and saved token live — point this at a persistent volume when hosting                            |
-| `SYNC_INTERVAL_MS`          | `15000`                       | Poll cadence — the ceiling on how "live" the dashboard is                                                        |
-| `BACKFILL_HORIZON_DAYS`     | `90`                          | How far back history is fetched — and kept: rows older than this are evicted, which is what bounds memory        |
-| `MAX_CACHE_SPANS_PER_AGENT` | `60000`                       | Stops backfill early on very large agents                                                                        |
-| `BIND_HOST`                 | `127.0.0.1`                   | Interface to bind. Anything but loopback requires `DASHBOARD_PASSWORD`                                           |
-| `DASHBOARD_PASSWORD`        | —                             | Require a password (HTTP Basic) to open the dashboard                                                            |
-| `ALLOWED_HOSTS`             | —                             | Comma-separated hostnames to accept when hosted (e.g. `dash.example.com`). localhost is always allowed           |
+| Variable                    | Default                       | What it does                                                                                              |
+| --------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `PREFACTOR_API_TOKEN`       | —                             | Your admin API token (or set it in the Admin panel)                                                       |
+| `PREFACTOR_API_HOST`        | `https://app.prefactorai.com` | Platform API host. Set in the environment or `.env`, not the Admin panel                                  |
+| `PORT`                      | `8788`                        | Port to serve on                                                                                          |
+| `DATA_DIR`                  | `./data`                      | Where the cache and saved token live — point this at a persistent volume when hosting                     |
+| `SYNC_INTERVAL_MS`          | `15000`                       | Poll cadence — the ceiling on how "live" the dashboard is                                                 |
+| `BACKFILL_HORIZON_DAYS`     | `90`                          | How far back history is fetched — and kept: rows older than this are evicted, which is what bounds memory |
+| `MAX_CACHE_SPANS_PER_AGENT` | `60000`                       | Stops backfill early on very large agents                                                                 |
+| `BIND_HOST`                 | `127.0.0.1`                   | Interface to bind. Anything but loopback requires `DASHBOARD_PASSWORD`                                    |
+| `DASHBOARD_PASSWORD`        | —                             | Require a password (HTTP Basic) to open the dashboard                                                     |
+| `ALLOWED_HOSTS`             | —                             | Comma-separated hostnames to accept when hosted (e.g. `dash.example.com`). localhost is always allowed    |
 
 ### Your token is remembered
 

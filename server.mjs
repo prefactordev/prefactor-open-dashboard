@@ -70,15 +70,13 @@ const setting = (k) => process.env[k] ?? stored[k] ?? fileEnv[k];
 // container templates) must mean "unset", or PORT="" binds port 0 and
 // BIND_HOST="" trips the exposure refusal below.
 let TOKEN = setting("PREFACTOR_API_TOKEN") || null;
-let HOST = (setting("PREFACTOR_API_HOST") || "https://app.prefactorai.com").replace(/\/+$/, "");
+// Never set from a request: this server calls the host with a credential, so a
+// caller who could choose it could aim the server at any address it can reach.
+const HOST = (setting("PREFACTOR_API_HOST") || "https://app.prefactorai.com").replace(/\/+$/, "");
 const PORT = Number(env("PORT") || 8788);
 const BIND_HOST = env("BIND_HOST") || "127.0.0.1";
 const PASSWORD = env("DASHBOARD_PASSWORD") || null;
 const TOKEN_FROM_ENV = Boolean(process.env.PREFACTOR_API_TOKEN);
-// The Admin panel makes this server call the API host. A password means other
-// people use this instance, and none of them should be able to aim it at another
-// address, so there (or when the environment sets it) the host is fixed.
-const HOST_LOCKED = Boolean(PASSWORD || process.env.PREFACTOR_API_HOST);
 
 // Binding beyond loopback publishes an API token and all of your agent
 // telemetry to anyone who can reach the port. Require a password for that.
@@ -101,7 +99,7 @@ if (!TOKEN) {
 const sync = createSync({ getToken: () => TOKEN, getHost: () => HOST, dataDir: DATA_DIR });
 
 /**
- * Persist the token/host so they survive a restart. Writes DATA_DIR/config.json
+ * Persist the token so it survives a restart. Writes DATA_DIR/config.json
  * (the durable location) and mirrors into .env when that file is writable, so
  * a local user can still see/edit it there. Returns false when nothing could be
  * written — the caller tells the user rather than silently forgetting.
@@ -232,26 +230,13 @@ sync.events.on("update", (info) => {
 
 // --- admin config ----------------------------------------------------------
 // GET  /api/config → { tokenSet, host } — NEVER the token itself.
-// POST /api/config → { token?, host? } — validates the token against the
+// POST /api/config → { token } — validates the token against the
 //   upstream account endpoint before accepting, then persists to .env.
 // JSON-only bodies force a CORS preflight, and this server sends no CORS
 // headers, so a foreign origin can't POST here from a browser.
 
 /** A problem with the request itself: its message is safe to show the caller. */
 class BadRequest extends Error {}
-
-/** An https URL reduced to origin + path: no credentials, query or fragment. */
-function parseHost(value) {
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new BadRequest("host must be a valid https:// address");
-  }
-  if (url.protocol !== "https:") throw new BadRequest("host must be https://…");
-  if (url.username || url.password || url.search || url.hash) throw new BadRequest("host must be a plain https:// address");
-  return (url.origin + url.pathname).replace(/\/+$/, "");
-}
 
 function readBody(req, maxBytes = 64 * 1024) {
   return new Promise((resolve, reject) => {
@@ -277,7 +262,6 @@ async function handleConfig(req, res) {
         // True when the token comes from the environment: the Admin panel can't
         // override it, and it survives restarts by definition.
         fromEnv: TOKEN_FROM_ENV,
-        hostLocked: HOST_LOCKED,
       }),
     );
     return;
@@ -297,54 +281,38 @@ async function handleConfig(req, res) {
     }
     if (body === null || typeof body !== "object") throw new BadRequest("body must be a JSON object");
     const suppliedToken = typeof body.token === "string" && body.token.trim() !== "" ? body.token.trim() : null;
-    const suppliedHost = typeof body.host === "string" ? body.host.trim().replace(/\/+$/, "") : "";
-    const newHost = parseHost(suppliedHost || HOST);
-    const hostChanged = suppliedHost !== "" && suppliedHost !== HOST && newHost !== HOST;
+    // Refuse rather than ignore, so a token is never sent somewhere the caller didn't mean.
+    if (body.host !== undefined && body.host !== HOST) throw new BadRequest("The API host is set by PREFACTOR_API_HOST on the server, not here.");
     const newToken = suppliedToken ?? TOKEN;
     if (!newToken) throw new BadRequest("token is required");
-    // Never send the stored token to a host the caller merely names: that
-    // would let a request carrying no credential of its own exfiltrate the
-    // admin token to an arbitrary server. Changing host requires re-supplying
-    // the token, so the caller must already possess it.
-    if (hostChanged && !suppliedToken) {
-      res.writeHead(400, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "Changing the API host requires re-entering the API token." }));
-      return;
-    }
+    if (!HOST.startsWith("https://")) throw new BadRequest("PREFACTOR_API_HOST must be https://… to save a token");
 
-    if (hostChanged && HOST_LOCKED) {
-      res.writeHead(403, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "The API host is fixed on this server. Set PREFACTOR_API_HOST where it runs to change it." }));
-      return;
-    }
-
-    // Prove the token works (and matches the host) before saving anything.
+    // Prove the token works before saving anything.
     let check;
     try {
-      check = await fetch(`${newHost}/api/v1/account`, {
+      check = await fetch(`${HOST}/api/v1/account`, {
         headers: { Authorization: `Bearer ${newToken}`, Accept: "application/json" },
         redirect: "error", // the API never redirects; following one could reach an internal address
         signal: AbortSignal.timeout(20_000), // an unreachable host must fail, not hang the panel
       });
     } catch (err) {
-      console.warn(`[config] could not reach ${newHost}: ${err?.cause?.message ?? err?.message ?? err}`);
-      throw new BadRequest(`Could not reach ${newHost}. Check the address, and see the server log for details.`);
+      console.warn(`[config] could not reach ${HOST}: ${err?.cause?.message ?? err?.message ?? err}`);
+      throw new BadRequest(`Could not reach ${HOST}. Check the address, and see the server log for details.`);
     }
     if (!check.ok) {
       res.writeHead(400, { "content-type": "application/json" });
       res.end(
         JSON.stringify({
-          error: `Token rejected by ${newHost} (HTTP ${check.status}). Paste the admin API token (a JWT), not the pf_… ingestion key.`,
+          error: `Token rejected by ${HOST} (HTTP ${check.status}). Paste the admin API token (a JWT), not the pf_… ingestion key.`,
         }),
       );
       return;
     }
 
     TOKEN = newToken;
-    HOST = newHost;
     // Connected either way; `persisted` tells the user whether it will still be
     // set after a restart, instead of silently forgetting it.
-    const persisted = persistConfig({ PREFACTOR_API_TOKEN: TOKEN, PREFACTOR_API_HOST: HOST });
+    const persisted = persistConfig({ PREFACTOR_API_TOKEN: TOKEN });
     sync.onConfigChanged(); // resync now; wipes the cache if the account changed
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, tokenSet: true, host: HOST, persisted }));

@@ -9,7 +9,7 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 import net from "node:net";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -123,7 +123,7 @@ describe("GET /api/config", () => {
   it("reports token state and host — never the token itself", async () => {
     const { status, json, body } = await getJson("/api/config");
     expect(status).toBe(200);
-    expect(json).toEqual({ tokenSet: true, host: mockUrl, fromEnv: true, hostLocked: true });
+    expect(json).toEqual({ tokenSet: true, host: mockUrl, fromEnv: true });
     expect(body.toString()).not.toContain(mock.token);
   });
 });
@@ -159,16 +159,13 @@ describe("POST /api/config", () => {
     expect(res.status).toBe(405);
   });
 
-  it("rejects a host change that does not re-supply the token (anti-exfiltration)", async () => {
-    const res = await post({ host: "https://evil.example.com" });
-    expect(res.status).toBe(400);
-    expect(res.json.error).toMatch(/re-entering/i);
-  });
-
-  it("rejects non-https hosts", async () => {
-    const res = await post({ token: "anything", host: "http://plain.example.com" });
-    expect(res.status).toBe(400);
-    expect(res.json.error).toMatch(/https/);
+  it("never takes the API host from a request, with or without a token", async () => {
+    for (const body of [{ host: "https://evil.example.com" }, { token: "anything", host: "https://evil.example.com" }, { token: "x", host: null }]) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect(res.json.error).toMatch(/PREFACTOR_API_HOST/);
+    }
+    expect((await getJson("/api/config")).json.host).toBe(mockUrl);
   });
 
   it("applies the https requirement even to a host inherited from the environment", async () => {
@@ -180,31 +177,12 @@ describe("POST /api/config", () => {
     expect(res.json.error).toMatch(/https/);
   });
 
-  it("refuses a host change when the environment or a password fixes the host", async () => {
-    const change = { token: "anything", host: "https://internal.example.com" };
-    expect(await post(change)).toMatchObject({ status: 403, json: { error: expect.stringMatching(/PREFACTOR_API_HOST/) } });
-
-    const shared = await startDashboard({ DASHBOARD_PASSWORD: "hunter2", DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-shared-")) });
+  it("hides internals when the API can't be reached", async () => {
+    const host = `https://127.0.0.1:${await freePort()}`;
+    const local = await startDashboard({ PREFACTOR_API_HOST: host, DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-local-")) });
     try {
-      const headers = { authorization: `Basic ${Buffer.from("u:hunter2").toString("base64")}` };
-      expect((await post(change, { port: shared.port, headers })).status).toBe(403);
-    } finally {
-      shared.child.kill();
-    }
-  });
-
-  it("lets a local user choose a host, and hides internals when it can't be reached", async () => {
-    const local = await startDashboard({ DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-local-")) });
-    try {
-      const port = local.port;
-      expect(JSON.parse((await rawGet(port, "/api/config")).body.toString()).hostLocked).toBe(false);
-      const closed = await freePort();
-      const res = await post({ token: "x", host: `https://127.0.0.1:${closed}/` }, { port });
-      expect(res.status).toBe(400);
-      expect(res.json.error).toBe(`Could not reach https://127.0.0.1:${closed}. Check the address, and see the server log for details.`);
-      for (const host of ["https://user:pw@example.com", "https://example.com/?x=1", "https://"]) {
-        expect((await post({ token: "x", host }, { port })).json.error).toMatch(/host must be/);
-      }
+      const res = await post({ token: "x", host }, { port: local.port });
+      expect(res).toEqual({ status: 400, json: { error: `Could not reach ${host}. Check the address, and see the server log for details.` } });
     } finally {
       local.child.kill();
     }
@@ -350,6 +328,22 @@ describe("security guards", () => {
 });
 
 describe("unconfigured instance", () => {
+  it("still uses a host saved by an earlier version, unless the environment sets one", async () => {
+    const DATA_DIR = await mkdtemp(join(tmpdir(), "pfdash-saved-"));
+    await writeFile(join(DATA_DIR, "config.json"), JSON.stringify({ PREFACTOR_API_HOST: "https://saved.example.com" }));
+    for (const [env, expected] of [
+      [{}, "https://saved.example.com"],
+      [{ PREFACTOR_API_HOST: "https://env.example.com" }, "https://env.example.com"],
+    ]) {
+      const inst = await startDashboard({ DATA_DIR, ...env });
+      try {
+        expect(JSON.parse((await rawGet(inst.port, "/api/config")).body.toString()).host).toBe(expected);
+      } finally {
+        inst.child.kill();
+      }
+    }
+  });
+
   it("401s /api/data with a no_token code until a token is set", async () => {
     const bare = await startDashboard({ DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-bare-")) });
     try {

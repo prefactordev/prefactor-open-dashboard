@@ -33,8 +33,8 @@ All notable changes to this project are documented here. The format follows
 
 - **Breaking:** Node 26 or newer is required (was 18.17), and the project
   installs with pnpm instead of npm.
-- **Breaking:** on an instance with `DASHBOARD_PASSWORD` set, the Admin panel can
-  no longer change the API host. Set `PREFACTOR_API_HOST` instead.
+- **Breaking:** the API host can no longer be changed in the Admin panel. Set
+  `PREFACTOR_API_HOST` instead. A host saved by an earlier version still applies.
 - The Docker image runs on Node 26.
 - Current Claude and OpenAI models are priced, including cached tokens and
   long-prompt rates. Claude Sonnet 5 drops to its current list price.

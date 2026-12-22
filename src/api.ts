@@ -79,8 +79,6 @@ export interface ServerConfig {
   host: string;
   /** Token comes from an env var: the panel can't override it. */
   fromEnv?: boolean;
-  /** The API host can only be changed where the server runs. */
-  hostLocked?: boolean;
   /** Whether the saved token will survive a restart. */
   persisted?: boolean;
 }
@@ -92,7 +90,7 @@ export async function getConfig(): Promise<ServerConfig> {
 }
 
 /** Validates upstream before saving; throws with the server's reason if rejected. */
-export async function saveConfig(cfg: { token?: string; host?: string }): Promise<ServerConfig> {
+export async function saveConfig(cfg: { token?: string }): Promise<ServerConfig> {
   const res = await fetch("/api/config", {
     method: "POST",
     headers: { "content-type": "application/json" },
