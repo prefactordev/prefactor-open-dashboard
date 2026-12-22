@@ -442,9 +442,10 @@ export function createSync({ getToken, getHost, dataDir }) {
         // Past the horizon: never store it. Eviction would delete it at the end
         // of the round and the next round would see it as "new" again — an
         // endless fetch/evict cycle on any agent whose history predates it.
-        if (st && st < horizonIso) {
-          newHere++; // still "seen", so the incremental walk can stop
-        } else if (!state.spans.has(raw.id)) {
+        // It isn't counted as new either, or the walk would page through all of
+        // a dormant agent's old history on every round.
+        const beyondHorizon = st && st < horizonIso;
+        if (!beyondHorizon && !state.spans.has(raw.id)) {
           state.spans.set(raw.id, projectSpan(raw));
           as.spanCount = (as.spanCount ?? 0) + 1;
           newHere++;
@@ -545,6 +546,11 @@ export function createSync({ getToken, getHost, dataDir }) {
     const absorbPage = (rows) => {
       let newHere = 0;
       for (const raw of rows) {
+        const st = isoZ(raw.started_at);
+        if (st && (!as.instOldest || st < as.instOldest)) as.instOldest = st;
+        // Same rule as spans: storing what eviction removes at the end of the
+        // round makes these runs look new again on every round.
+        if (st && st < horizonIso) continue;
         const existing = state.instances.get(raw.id);
         if (!existing) {
           state.instances.set(raw.id, projectInstance(raw));
@@ -554,13 +560,11 @@ export function createSync({ getToken, getHost, dataDir }) {
           // status transitions (active → complete/failed, termination) must land
           Object.assign(existing, {
             status: raw.status,
-            finished_at: raw.finished_at ?? existing.finished_at,
+            finished_at: isoZ(raw.finished_at) ?? existing.finished_at,
             termination_reason: raw.termination_reason ?? null,
           });
           added++;
         }
-        const st = isoZ(raw.started_at);
-        if (st && (!as.instOldest || st < as.instOldest)) as.instOldest = st;
       }
       return newHere;
     };
