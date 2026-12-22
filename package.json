@@ -42,7 +42,7 @@
     "demo": "node scripts/demo.mjs"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=26"
   },
   "dependencies": {
     "react": "^19.3.1",

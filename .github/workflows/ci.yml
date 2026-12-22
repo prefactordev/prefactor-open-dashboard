@@ -1,6 +1,6 @@
 # CI: every push to main and every PR runs the same gate contributors run
-# locally with `pnpm verify`, plus browser tests, the supported Node range, a
-# dependency audit, and a boot test of the Docker image.
+# locally with `pnpm verify`, plus Windows, browser tests, a dependency audit,
+# and a boot test of the Docker image.
 #
 # Supply chain: actions are pinned to commit SHAs (tags can be moved), Node and
 # pnpm come from mise.lock with checksums, and pnpm-workspace.yaml blocks
@@ -42,23 +42,10 @@ jobs:
       # Includes the coverage thresholds in vitest.config.ts.
       - run: pnpm verify
 
-  compat:
-    name: Test (Node ${{ matrix.node }} on ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+  windows:
+    name: Build and test on Windows
+    runs-on: windows-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-        # The oldest Node that package.json "engines" allows, then the LTS lines
-        # up to the pinned one, which the other jobs use.
-        node: ["22.13.0", "24"]
-        include:
-          - os: windows-latest
-            node: "26"
-    env:
-      # Overrides the version in mise.toml.
-      MISE_NODE_VERSION: ${{ matrix.node }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,15 +54,10 @@ jobs:
         with:
           version: ${{ env.MISE_VERSION }}
           cache: false
-          # The action would install with --locked, and mise.lock only holds the
-          # pinned Node. The next step still verifies Node's signed checksums.
-          install: false
-      - run: mise install node pnpm
-      - run: mise exec -- node --version
-      - run: mise exec -- pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       # The API tests boot the built server, so build first.
-      - run: mise exec -- pnpm build
-      - run: mise exec -- pnpm test
+      - run: pnpm build
+      - run: pnpm test
 
   e2e:
     name: Browser tests (Playwright)

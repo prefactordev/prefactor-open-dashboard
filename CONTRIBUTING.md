@@ -7,11 +7,12 @@ Thanks for helping make this dashboard better. This is a small, deliberately dep
 ```bash
 git clone https://github.com/prefactordev/prefactor-open-dashboard.git
 cd prefactor-open-dashboard
+mise trust && mise install
 pnpm install
 pnpm demo     # full dashboard on http://localhost:8788 with synthetic data — no account needed
 ```
 
-The Node and pnpm versions are pinned in `mise.toml`, with checksums in `mise.lock`. If you use [mise](https://mise.jdx.dev), read `mise.toml`, then run `mise trust && mise install` before `pnpm install`. mise is optional: any Node that satisfies `engines` in `package.json` works with [pnpm](https://pnpm.io/installation), and `.nvmrc` still works for nvm.
+[mise](https://mise.jdx.dev) installs the Node and pnpm versions pinned in `mise.toml`, checked against `mise.lock`. Without it, install Node 26 or newer (`.nvmrc` works for nvm) and [pnpm](https://pnpm.io/installation) yourself.
 
 Use pnpm, not npm. `pnpm-workspace.yaml` blocks dependency install scripts, and pnpm holds back versions less than a day old by default.
 

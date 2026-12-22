@@ -1,6 +1,6 @@
 // Prefactor Open Dashboard — local server.
 //
-// Two jobs, zero dependencies (Node 22.13+):
+// Two jobs, zero dependencies (Node 26+):
 //   1. Run the background sync (server/sync.mjs) and serve its cached snapshot
 //      at /api/data, plus a live event stream at /api/events. The admin API
 //      token is used only here, server-side, and no endpoint ever returns it.
@@ -25,12 +25,12 @@ import { createSync } from "./server/sync.mjs";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
-// Same floor as "engines" in package.json, set by the build tools. Fail with a
-// readable message, not a stack trace.
-const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 22 || (major === 22 && minor < 13)) {
+// Same minimum as "engines" in package.json. Fail with a readable message, not
+// a stack trace.
+const major = Number(process.versions.node.split(".")[0]);
+if (major < 26) {
   console.error(
-    `Node ${process.versions.node} is too old — this dashboard needs Node 22.13 or newer.\n` +
+    `Node ${process.versions.node} is too old — this dashboard needs Node 26 or newer.\n` +
       `Install a current LTS from https://nodejs.org and try again.`,
   );
   process.exit(1);

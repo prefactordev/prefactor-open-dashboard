@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/prefactordev/prefactor-open-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/prefactordev/prefactor-open-dashboard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Node >= 22.13](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen)](package.json)
+[![Node >= 26](https://img.shields.io/badge/node-%3E%3D26-brightgreen)](package.json)
 
 A local, open-source dashboard for your [Prefactor](https://prefactor.tech) agent telemetry — risk, quality, and cost across every agent in your account, computed from your own raw spans. Runs on your machine, updates live, and your API token never leaves it.
 
@@ -10,22 +10,25 @@ A local, open-source dashboard for your [Prefactor](https://prefactor.tech) agen
 
 ## Quick start
 
-You need [Node.js 22.13 or newer](https://nodejs.org) (`node --version` to check) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@12`). Nothing else — no database, no Docker, no account beyond the Prefactor one you already have. If you use [mise](https://mise.jdx.dev), `mise trust && mise install` in the cloned folder gets you the exact versions of both.
+You need [mise](https://mise.jdx.dev), which installs the exact Node and pnpm versions this project uses. Nothing else — no database, no Docker, no account beyond the Prefactor one you already have.
 
 ```bash
 git clone https://github.com/prefactordev/prefactor-open-dashboard.git
 cd prefactor-open-dashboard
+mise trust && mise install
 pnpm install
 pnpm start
 ```
+
+If `pnpm` isn't found, [activate mise](https://mise.jdx.dev/getting-started.html) in your shell, or put `mise exec --` in front of the command. Without mise, install [Node.js 26 or newer](https://nodejs.org) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@12`) yourself and skip the `mise` line.
 
 Then open **http://localhost:8788**. The dashboard opens an **Admin** panel asking for your Prefactor API token — paste it, click _Save & connect_, and data starts filling in within seconds.
 
 That's it. `pnpm start` builds the app the first time and serves it; later starts skip the build.
 
-> No git? Download the repository as a ZIP, unzip it, then run `pnpm install && pnpm start` in the folder.
+> No git? Download the repository as a ZIP, unzip it, then run the commands above from `mise trust` onwards in the folder.
 
-> Upgrading a copy you installed with npm? Install Node 22.13+ and pnpm as above, then run `git pull && pnpm install && pnpm start`. Your cache and saved token are kept.
+> Upgrading a copy you installed with npm? Run `git pull`, then the commands above from `mise trust` onwards. Your cache and saved token are kept.
 
 ### Try it without an account
 

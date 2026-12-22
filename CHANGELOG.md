@@ -15,7 +15,7 @@ All notable changes to this project are documented here. The format follows
   (`scripts/mock-upstream.mjs`), no Prefactor account required.
 - ESLint (type-aware) + Prettier, wired into `pnpm verify` and CI.
 - GitHub Actions CI: lint, format check, typecheck, tests, and build across
-  Node 22.13/24/26 on Linux, and Windows.
+  Linux and Windows.
 - Community health files: CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, issue and
   PR templates, Dependabot config.
 - `Dockerfile` — two-stage build shipping a runtime image with no
@@ -31,7 +31,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Breaking:** Node 22.13 or newer is required (was 18.17), and the project
+- **Breaking:** Node 26 or newer is required (was 18.17), and the project
   installs with pnpm instead of npm.
 - The Docker image runs on Node 26.
 - Updated to React 19, Recharts 3 and Vite 8.
