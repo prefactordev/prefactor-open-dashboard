@@ -92,14 +92,17 @@ function projectSpan(s) {
   const labels = new Set();
   collectSensitiveLabels(p, labels);
 
-  const tu = p.token_usage;
-  // Model path differs by SDK family (ai-sdk vs Anthropic wrappers).
-  const model = p?.inputs?.ai?.model?.id ?? p?.inputs?.model;
+  // Newer SDKs (pi) put the model call under request/response. Only `response`
+  // is read: a turn's own `result_payload.usage` repeats the sum of its calls.
+  const response = s?.result_payload?.response;
+  const tu = p.token_usage ?? response?.usage;
+  // Model path differs by SDK family (ai-sdk vs Anthropic wrappers vs pi).
+  const model = p?.inputs?.ai?.model?.id ?? p?.inputs?.model ?? response?.model ?? p?.request?.model;
   // finishReason comes in two shapes in the wild: a plain string ("stop",
   // "tool-calls") and an object ({unified, raw}). Reading only `.unified`
   // silently captured NOTHING on accounts using the string form, so the Cost
   // tab's finish-reason chart read as 100% "unknown" for every LLM call.
-  const finishRaw = p?.outputs?.ai?.finishReason ?? s?.result_payload?.ai?.finishReason ?? p?.outputs?.stop_reason;
+  const finishRaw = p?.outputs?.ai?.finishReason ?? s?.result_payload?.ai?.finishReason ?? p?.outputs?.stop_reason ?? response?.stop_reason;
   const finish = typeof finishRaw === "string" ? finishRaw : (finishRaw?.unified ?? finishRaw?.raw);
   const errType = p?.error?.error_type;
   // Human rating lives at two paths in the wild: inputs.feedback.rating
@@ -108,11 +111,20 @@ function projectSpan(s) {
 
   const payload = {};
   if (tu && typeof tu === "object") {
+    // `input_tokens` leaves out cached tokens, which are counted separately;
+    // `prompt_tokens` is the whole prompt. Store the whole prompt for both.
+    const cacheRead = Number(tu.cache_read_input_tokens) || 0;
+    const cacheWrite = Number(tu.cache_creation_input_tokens) || 0;
     payload.token_usage = {
-      prompt_tokens: tu.prompt_tokens ?? 0,
-      completion_tokens: tu.completion_tokens ?? 0,
+      prompt_tokens: tu.prompt_tokens ?? (Number(tu.input_tokens) || 0) + cacheRead + cacheWrite,
+      completion_tokens: tu.completion_tokens ?? tu.output_tokens ?? 0,
       total_tokens: tu.total_tokens ?? 0,
     };
+    // Only when the prompt total above is known to include them.
+    if (tu.prompt_tokens == null && cacheRead + cacheWrite > 0) {
+      payload.token_usage.cache_read_tokens = cacheRead;
+      payload.token_usage.cache_write_tokens = cacheWrite;
+    }
   }
   if (typeof model === "string") payload.inputs = { ai: { model: { id: model } } };
   // Keep ANY rating, not just up/down: a team using a 1-5 scale would
@@ -181,7 +193,7 @@ export function createSync({ getToken, getHost, dataDir }) {
   // Bump whenever projectSpan/projectInstance changes shape. A cache written
   // by an older projection is discarded and refetched rather than read as if
   // it had the new fields — silently-stale rows are worse than a re-backfill.
-  const PROJECTION_VERSION = 3;
+  const PROJECTION_VERSION = 4;
 
   // --- upstream ------------------------------------------------------------
 
@@ -442,9 +454,10 @@ export function createSync({ getToken, getHost, dataDir }) {
         // Past the horizon: never store it. Eviction would delete it at the end
         // of the round and the next round would see it as "new" again — an
         // endless fetch/evict cycle on any agent whose history predates it.
-        if (st && st < horizonIso) {
-          newHere++; // still "seen", so the incremental walk can stop
-        } else if (!state.spans.has(raw.id)) {
+        // It isn't counted as new either, or the walk would page through all of
+        // a dormant agent's old history on every round.
+        const beyondHorizon = st && st < horizonIso;
+        if (!beyondHorizon && !state.spans.has(raw.id)) {
           state.spans.set(raw.id, projectSpan(raw));
           as.spanCount = (as.spanCount ?? 0) + 1;
           newHere++;
@@ -545,6 +558,11 @@ export function createSync({ getToken, getHost, dataDir }) {
     const absorbPage = (rows) => {
       let newHere = 0;
       for (const raw of rows) {
+        const st = isoZ(raw.started_at);
+        if (st && (!as.instOldest || st < as.instOldest)) as.instOldest = st;
+        // Same rule as spans: storing what eviction removes at the end of the
+        // round makes these runs look new again on every round.
+        if (st && st < horizonIso) continue;
         const existing = state.instances.get(raw.id);
         if (!existing) {
           state.instances.set(raw.id, projectInstance(raw));
@@ -554,13 +572,11 @@ export function createSync({ getToken, getHost, dataDir }) {
           // status transitions (active → complete/failed, termination) must land
           Object.assign(existing, {
             status: raw.status,
-            finished_at: raw.finished_at ?? existing.finished_at,
+            finished_at: isoZ(raw.finished_at) ?? existing.finished_at,
             termination_reason: raw.termination_reason ?? null,
           });
           added++;
         }
-        const st = isoZ(raw.started_at);
-        if (st && (!as.instOldest || st < as.instOldest)) as.instOldest = st;
       }
       return newHere;
     };

@@ -14,15 +14,19 @@
 # The /data volume keeps the cache and saved token across restarts; without
 # it every start re-backfills your whole history.
 
-FROM node:22-alpine AS build
+# Pinned by digest: a tag can be re-pointed at a different image, a digest can't.
+# Dependabot updates both FROM lines.
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Installs the exact pnpm version named in package.json's "packageManager".
+RUN npm install -g --ignore-scripts "$(node -p 'require("./package.json").packageManager')" \
+  && pnpm install --frozen-lockfile
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src ./src
-RUN npx tsc --noEmit && npx vite build
+RUN pnpm build
 
-FROM node:22-alpine
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 WORKDIR /app
 ENV NODE_ENV=production \
     DATA_DIR=/data \

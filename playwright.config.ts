@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 // Browser smoke tests run against DEMO MODE (scripts/demo.mjs): the real
 // server + the synthetic upstream, so every tab has data and no account or
-// token is involved. Playwright boots it via webServer below — `npm run
+// token is involved. Playwright boots it via webServer below — `pnpm
 // test:e2e` is self-contained.
 export default defineConfig({
   testDir: "e2e",

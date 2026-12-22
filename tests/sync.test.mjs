@@ -165,7 +165,7 @@ describe("persistence", () => {
     const cachePath = join(dataDir, "cache-v1.json");
     expect(existsSync(cachePath)).toBe(true);
     const raw = JSON.parse(readFileSync(cachePath, "utf8"));
-    expect(raw.projectionVersion).toBe(3);
+    expect(raw.projectionVersion).toBe(4);
     expect(raw.accountId).toBe(mock.data.accountId);
     expect(Array.isArray(raw.spans)).toBe(true);
     // No temp file left behind.

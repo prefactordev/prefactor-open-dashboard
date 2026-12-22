@@ -9,7 +9,7 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 import net from "node:net";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -129,11 +129,11 @@ describe("GET /api/config", () => {
 });
 
 describe("POST /api/config", () => {
-  const post = (payload, headers = {}) =>
+  const post = (payload, { port = dash.port, headers = {} } = {}) =>
     new Promise((resolve, reject) => {
-      const body = JSON.stringify(payload);
+      const body = typeof payload === "string" ? payload : JSON.stringify(payload);
       const req = http.request(
-        { host: "127.0.0.1", port: dash.port, path: "/api/config", method: "POST", headers: { "content-type": "application/json", ...headers } },
+        { host: "127.0.0.1", port, path: "/api/config", method: "POST", headers: { "content-type": "application/json", ...headers } },
         (res) => {
           const chunks = [];
           res.on("data", (c) => chunks.push(c));
@@ -159,16 +159,13 @@ describe("POST /api/config", () => {
     expect(res.status).toBe(405);
   });
 
-  it("rejects a host change that does not re-supply the token (anti-exfiltration)", async () => {
-    const res = await post({ host: "https://evil.example.com" });
-    expect(res.status).toBe(400);
-    expect(res.json.error).toMatch(/re-entering/i);
-  });
-
-  it("rejects non-https hosts", async () => {
-    const res = await post({ token: "anything", host: "http://plain.example.com" });
-    expect(res.status).toBe(400);
-    expect(res.json.error).toMatch(/https/);
+  it("never takes the API host from a request, with or without a token", async () => {
+    for (const body of [{ host: "https://evil.example.com" }, { token: "anything", host: "https://evil.example.com" }, { token: "x", host: null }]) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect(res.json.error).toMatch(/PREFACTOR_API_HOST/);
+    }
+    expect((await getJson("/api/config")).json.host).toBe(mockUrl);
   });
 
   it("applies the https requirement even to a host inherited from the environment", async () => {
@@ -178,6 +175,29 @@ describe("POST /api/config", () => {
     const res = await post({ token: "wrong-token" });
     expect(res.status).toBe(400);
     expect(res.json.error).toMatch(/https/);
+  });
+
+  it("hides internals when the API can't be reached", async () => {
+    const host = `https://127.0.0.1:${await freePort()}`;
+    const local = await startDashboard({ PREFACTOR_API_HOST: host, DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-local-")) });
+    try {
+      const res = await post({ token: "x", host }, { port: local.port });
+      expect(res).toEqual({ status: 400, json: { error: `Could not reach ${host}. Check the address, and see the server log for details.` } });
+    } finally {
+      local.child.kill();
+    }
+  });
+
+  it("rejects malformed JSON without echoing parser output", async () => {
+    expect(await post("{nope")).toEqual({ status: 400, json: { error: "body is not valid JSON" } });
+    expect(await post("null")).toEqual({ status: 400, json: { error: "body must be a JSON object" } });
+  });
+
+  it("rejects oversized bodies and keeps serving", async () => {
+    const res = await post({ token: "x".repeat(70 * 1024) });
+    expect(res.status).toBe(400);
+    expect(res.json.error).toMatch(/too large/);
+    expect((await rawGet(dash.port, "/api/config")).status).toBe(200);
   });
 });
 
@@ -276,6 +296,15 @@ describe("security guards", () => {
     expect(res.status).toBe(403);
   });
 
+  it("sends security headers on every kind of response", async () => {
+    for (const [path, headers] of [["/"], ["/api/config"], ["/api/data", { host: "attacker.example.com" }]]) {
+      const res = await rawGet(dash.port, path, headers);
+      expect(res.headers["x-content-type-options"]).toBe("nosniff");
+      expect(res.headers["referrer-policy"]).toBe("no-referrer");
+      expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    }
+  });
+
   it("accepts localhost Host headers with and without a port", async () => {
     for (const host of [`localhost:${dash.port}`, "localhost", "127.0.0.1"]) {
       const res = await rawGet(dash.port, "/api/config", { host });
@@ -299,6 +328,22 @@ describe("security guards", () => {
 });
 
 describe("unconfigured instance", () => {
+  it("still uses a host saved by an earlier version, unless the environment sets one", async () => {
+    const DATA_DIR = await mkdtemp(join(tmpdir(), "pfdash-saved-"));
+    await writeFile(join(DATA_DIR, "config.json"), JSON.stringify({ PREFACTOR_API_HOST: "https://saved.example.com" }));
+    for (const [env, expected] of [
+      [{}, "https://saved.example.com"],
+      [{ PREFACTOR_API_HOST: "https://env.example.com" }, "https://env.example.com"],
+    ]) {
+      const inst = await startDashboard({ DATA_DIR, ...env });
+      try {
+        expect(JSON.parse((await rawGet(inst.port, "/api/config")).body.toString()).host).toBe(expected);
+      } finally {
+        inst.child.kill();
+      }
+    }
+  });
+
   it("401s /api/data with a no_token code until a token is set", async () => {
     const bare = await startDashboard({ DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-bare-")) });
     try {
@@ -339,7 +384,34 @@ describe("password gate", () => {
   });
 });
 
+describe("ALLOWED_HOSTS", () => {
+  it("admits listed hosts and localhost, and nothing else", async () => {
+    const hosted = await startDashboard({ ALLOWED_HOSTS: "dash.example.com", DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-hosts-")) });
+    try {
+      const status = async (host) => (await rawGet(hosted.port, "/api/config", { host })).status;
+      expect(await status("dash.example.com")).toBe(200);
+      expect(await status("dash.example.com:8443")).toBe(200);
+      expect(await status("localhost")).toBe(200);
+      expect(await status("evil.example.com")).toBe(403);
+    } finally {
+      hosted.child.kill();
+    }
+  });
+});
+
 describe("startup refusals", () => {
+  it("exits with a readable message when the port is taken", async () => {
+    const child = spawn(process.execPath, [join(ROOT, "server.mjs")], {
+      cwd: ROOT,
+      env: { ...process.env, PORT: String(dash.port), BIND_HOST: "", PREFACTOR_API_TOKEN: "x" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stderr.on("data", (c) => (output += c));
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(1);
+    expect(output).toMatch(/already in use/);
+  });
+
   it("refuses to bind beyond loopback without a password", async () => {
     const port = await freePort();
     const child = spawn(process.execPath, [join(ROOT, "server.mjs")], {

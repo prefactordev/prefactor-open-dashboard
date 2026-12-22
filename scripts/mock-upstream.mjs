@@ -1,7 +1,7 @@
 // Synthetic Prefactor Platform API — a faithful, deterministic stand-in for
 // the real upstream, used two ways:
 //
-//   - `npm run demo` boots it next to the dashboard so anyone can see every
+//   - `pnpm demo` boots it next to the dashboard so anyone can see every
 //     tab working with realistic data, no Prefactor account required.
 //   - The API regression tests (tests/api.test.mjs) boot the dashboard server
 //     against it and assert the /api/* contract never drifts.
@@ -58,7 +58,7 @@ export function makeSyntheticAccount({ seed = 42, days = 14, now = Date.now() } 
     { id: "agent_billing", name: "Billing Reconciler", status: "active", type: "workflow", updated_at: new Date(now).toISOString() },
   ];
 
-  const models = ["claude-sonnet-5", "claude-haiku-4-5", "gpt-4o-mini", "in-house-7b"]; // last one is deliberately unpriced
+  const models = ["claude-sonnet-5-6", "claude-haiku-5-5", "gpt-6.1-terra", "in-house-7b"]; // last one is deliberately unpriced
   const riskLevels = ["low", "low", "low", "medium", "medium", "high", "critical"];
 
   const spansByAgent = new Map();

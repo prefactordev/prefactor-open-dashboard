@@ -1,7 +1,7 @@
 // Demo mode: the full dashboard running against the synthetic Prefactor API —
 // every tab lit up with realistic data, no account or token required.
 //
-//   npm run demo      then open http://localhost:8788
+//   pnpm demo      then open http://localhost:8788
 //
 // Boots scripts/mock-upstream.mjs on a local port, then starts server.mjs
 // pointed at it with a demo token and an isolated data directory (data/demo),
@@ -24,7 +24,7 @@ const mock = createMockUpstream({ days: 14 });
 const { url } = await mock.ready;
 console.log(`\n  Synthetic Prefactor API  ->  ${url}`);
 
-// `npm start` semantics (build if needed, then serve), but with the
+// `pnpm start` semantics (build if needed, then serve), but with the
 // environment pinned to the mock. Real env vars for the same keys are
 // overridden on purpose — demo mode must never touch a real account.
 const child = spawn(process.execPath, [join(ROOT, "scripts", "ensure-build.mjs")], { cwd: ROOT, stdio: "inherit" });

@@ -1,0 +1,17 @@
+# pnpm settings: https://pnpm.io/settings
+# This is a single package; pnpm just keeps its settings in this file.
+
+# Supply-chain rules. Loosen them only for one named package, and say why.
+
+# Never run install scripts, a common way for npm malware to execute. Nothing
+# here needs one.
+ignoreScripts: true
+allowBuilds:
+  fsevents: false
+
+# Refuse a release with weaker publishing evidence (provenance, trusted
+# publisher) than earlier ones, a sign of a stolen token.
+trustPolicy: no-downgrade
+
+# Transitive dependencies must come from the registry, not git or a URL.
+blockExoticSubdeps: true

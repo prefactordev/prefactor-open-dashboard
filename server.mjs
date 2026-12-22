@@ -1,10 +1,10 @@
 // Prefactor Open Dashboard — local server.
 //
-// Two jobs, zero dependencies (Node 18.17+):
+// Two jobs, zero dependencies (Node 26+):
 //   1. Run the background sync (server/sync.mjs) and serve its cached snapshot
 //      at /api/data, plus a live event stream at /api/events. The admin API
 //      token is used only here, server-side, and no endpoint ever returns it.
-//   2. Serve the built frontend from ./dist (built automatically by `npm start`).
+//   2. Serve the built frontend from ./dist (built automatically by `pnpm start`).
 //
 // Config comes from environment variables or a local .env file:
 //   PREFACTOR_API_TOKEN  (required) admin/session API token — NOT the SDK ingestion key
@@ -25,12 +25,12 @@ import { createSync } from "./server/sync.mjs";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
-// Node 18.17+ — earlier versions lack a stable global fetch, which every
-// upstream call depends on. Fail with a readable message, not a stack trace.
-const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 18 || (major === 18 && minor < 17)) {
+// Same minimum as "engines" in package.json. Fail with a readable message, not
+// a stack trace.
+const major = Number(process.versions.node.split(".")[0]);
+if (major < 26) {
   console.error(
-    `Node ${process.versions.node} is too old — this dashboard needs Node 18.17 or newer.\n` +
+    `Node ${process.versions.node} is too old — this dashboard needs Node 26 or newer.\n` +
       `Install a current LTS from https://nodejs.org and try again.`,
   );
   process.exit(1);
@@ -70,7 +70,9 @@ const setting = (k) => process.env[k] ?? stored[k] ?? fileEnv[k];
 // container templates) must mean "unset", or PORT="" binds port 0 and
 // BIND_HOST="" trips the exposure refusal below.
 let TOKEN = setting("PREFACTOR_API_TOKEN") || null;
-let HOST = (setting("PREFACTOR_API_HOST") || "https://app.prefactorai.com").replace(/\/+$/, "");
+// Never set from a request: this server calls the host with a credential, so a
+// caller who could choose it could aim the server at any address it can reach.
+const HOST = (setting("PREFACTOR_API_HOST") || "https://app.prefactorai.com").replace(/\/+$/, "");
 const PORT = Number(env("PORT") || 8788);
 const BIND_HOST = env("BIND_HOST") || "127.0.0.1";
 const PASSWORD = env("DASHBOARD_PASSWORD") || null;
@@ -97,7 +99,7 @@ if (!TOKEN) {
 const sync = createSync({ getToken: () => TOKEN, getHost: () => HOST, dataDir: DATA_DIR });
 
 /**
- * Persist the token/host so they survive a restart. Writes DATA_DIR/config.json
+ * Persist the token so it survives a restart. Writes DATA_DIR/config.json
  * (the durable location) and mirrors into .env when that file is writable, so
  * a local user can still see/edit it there. Returns false when nothing could be
  * written — the caller tells the user rather than silently forgetting.
@@ -228,10 +230,13 @@ sync.events.on("update", (info) => {
 
 // --- admin config ----------------------------------------------------------
 // GET  /api/config → { tokenSet, host } — NEVER the token itself.
-// POST /api/config → { token?, host? } — validates the token against the
+// POST /api/config → { token } — validates the token against the
 //   upstream account endpoint before accepting, then persists to .env.
 // JSON-only bodies force a CORS preflight, and this server sends no CORS
 // headers, so a foreign origin can't POST here from a browser.
+
+/** A problem with the request itself: its message is safe to show the caller. */
+class BadRequest extends Error {}
 
 function readBody(req, maxBytes = 64 * 1024) {
   return new Promise((resolve, reject) => {
@@ -239,7 +244,7 @@ function readBody(req, maxBytes = 64 * 1024) {
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > maxBytes) reject(new Error("body too large"));
+      if (size > maxBytes) reject(new BadRequest("body too large"));
       else chunks.push(c);
     });
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
@@ -267,48 +272,55 @@ async function handleConfig(req, res) {
     return;
   }
   try {
-    const body = JSON.parse(await readBody(req));
-    const suppliedToken = typeof body.token === "string" && body.token.trim() !== "" ? body.token.trim() : null;
-    const newHost = typeof body.host === "string" && body.host.trim() !== "" ? body.host.trim().replace(/\/+$/, "") : HOST;
-    const newToken = suppliedToken ?? TOKEN;
-    if (!newToken) throw new Error("token is required");
-    if (!/^https:\/\//.test(newHost)) throw new Error("host must be https://…");
-    // Never send the stored token to a host the caller merely names: that
-    // would let a request carrying no credential of its own exfiltrate the
-    // admin token to an arbitrary server. Changing host requires re-supplying
-    // the token, so the caller must already possess it.
-    if (newHost !== HOST && !suppliedToken) {
-      res.writeHead(400, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "Changing the API host requires re-entering the API token." }));
-      return;
+    const text = await readBody(req);
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new BadRequest("body is not valid JSON");
     }
+    if (body === null || typeof body !== "object") throw new BadRequest("body must be a JSON object");
+    const suppliedToken = typeof body.token === "string" && body.token.trim() !== "" ? body.token.trim() : null;
+    // Refuse rather than ignore, so a token is never sent somewhere the caller didn't mean.
+    if (body.host !== undefined && body.host !== HOST) throw new BadRequest("The API host is set by PREFACTOR_API_HOST on the server, not here.");
+    const newToken = suppliedToken ?? TOKEN;
+    if (!newToken) throw new BadRequest("token is required");
+    if (!HOST.startsWith("https://")) throw new BadRequest("PREFACTOR_API_HOST must be https://… to save a token");
 
-    // Prove the token works (and matches the host) before saving anything.
-    const check = await fetch(`${newHost}/api/v1/account`, {
-      headers: { Authorization: `Bearer ${newToken}`, Accept: "application/json" },
-      signal: AbortSignal.timeout(20_000), // an unreachable host must fail, not hang the panel
-    });
+    // Prove the token works before saving anything.
+    let check;
+    try {
+      check = await fetch(`${HOST}/api/v1/account`, {
+        headers: { Authorization: `Bearer ${newToken}`, Accept: "application/json" },
+        redirect: "error", // the API never redirects; following one could reach an internal address
+        signal: AbortSignal.timeout(20_000), // an unreachable host must fail, not hang the panel
+      });
+    } catch (err) {
+      console.warn(`[config] could not reach ${HOST}: ${err?.cause?.message ?? err?.message ?? err}`);
+      throw new BadRequest(`Could not reach ${HOST}. Check the address, and see the server log for details.`);
+    }
     if (!check.ok) {
       res.writeHead(400, { "content-type": "application/json" });
       res.end(
         JSON.stringify({
-          error: `Token rejected by ${newHost} (HTTP ${check.status}). Paste the admin API token (a JWT), not the pf_… ingestion key.`,
+          error: `Token rejected by ${HOST} (HTTP ${check.status}). Paste the admin API token (a JWT), not the pf_… ingestion key.`,
         }),
       );
       return;
     }
 
     TOKEN = newToken;
-    HOST = newHost;
     // Connected either way; `persisted` tells the user whether it will still be
     // set after a restart, instead of silently forgetting it.
-    const persisted = persistConfig({ PREFACTOR_API_TOKEN: TOKEN, PREFACTOR_API_HOST: HOST });
+    const persisted = persistConfig({ PREFACTOR_API_TOKEN: TOKEN });
     sync.onConfigChanged(); // resync now; wipes the cache if the account changed
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, tokenSet: true, host: HOST, persisted }));
   } catch (err) {
-    res.writeHead(400, { "content-type": "application/json" });
-    res.end(JSON.stringify({ error: err?.message ?? String(err) }));
+    const expected = err instanceof BadRequest;
+    if (!expected) console.error(`[config] ${err?.stack ?? err}`);
+    res.writeHead(expected ? 400 : 500, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: expected ? err.message : "Internal error. See the server log." }));
   }
 }
 
@@ -327,7 +339,7 @@ const MIME = {
 function serveStatic(res, urlPath) {
   const dist = join(ROOT, "dist");
   if (!existsSync(join(dist, "index.html"))) {
-    // Reachable only when someone runs `node server.mjs` directly; `npm start`
+    // Reachable only when someone runs `node server.mjs` directly; `pnpm start`
     // builds first. Answer in the browser rather than in a terminal they may
     // not be looking at.
     res.writeHead(503, { "content-type": "text/html; charset=utf-8" });
@@ -337,8 +349,8 @@ function serveStatic(res, urlPath) {
         `div{max-width:32rem;padding:2rem}code{background:#0a1613;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:2px 7px}` +
         `h1{font-size:18px;margin:0 0 .75rem}p{color:#9fb2ac}</style>` +
         `<div><h1>The dashboard hasn't been built yet</h1>` +
-        `<p>Stop this server and run <code>npm start</code> — it builds automatically, then serves the dashboard.</p>` +
-        `<p>For live-reloading development, use <code>npm run dev</code> instead.</p></div>`,
+        `<p>Stop this server and run <code>pnpm start</code> — it builds automatically, then serves the dashboard.</p>` +
+        `<p>For live-reloading development, use <code>pnpm dev</code> instead.</p></div>`,
     );
     return;
   }
@@ -361,7 +373,8 @@ function serveStatic(res, urlPath) {
     body = readFileSync(file);
   } catch (err) {
     res.writeHead(500, { "content-type": "text/plain" });
-    res.end(`Could not read ${rel}: ${err?.message ?? err}\n`);
+    console.error(`[server] could not read ${file}: ${err?.message ?? err}`);
+    res.end("Could not read that file. See the server log.\n");
     return;
   }
   res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
@@ -415,7 +428,18 @@ function hostAllowed(req) {
   return !LOOPBACK.includes(BIND_HOST);
 }
 
+// Everything the page needs comes from this server. Charts set inline styles;
+// nothing needs inline scripts, other origins, or to be shown in a frame.
+const SECURITY_HEADERS = {
+  "content-security-policy":
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; " +
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+};
+
 function handleRequest(req, res) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
   if (!hostAllowed(req)) {
     res.writeHead(403, { "content-type": "text/plain" });
     res.end("Forbidden: unexpected Host header. Reach this dashboard at http://localhost:" + PORT + "/\n");
@@ -461,7 +485,7 @@ http
     if (err.code === "EADDRINUSE") {
       console.error(
         `Port ${PORT} is already in use — the dashboard may already be running at http://localhost:${PORT}.\n` +
-          `Close the other copy, or start this one on a different port:  PORT=8790 npm start`,
+          `Close the other copy, or start this one on a different port:  PORT=8790 pnpm start`,
       );
       process.exit(1);
     }

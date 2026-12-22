@@ -8,7 +8,7 @@ This dashboard holds a Prefactor admin API token and displays everything your ag
 
 ## Supported versions
 
-Only the latest release/`main` is supported. There is no LTS branch — updates are cheap (`git pull && npm install && npm start`).
+Only the latest release/`main` is supported. There is no LTS branch — updates are cheap (`git pull && mise install && pnpm install && pnpm start`).
 
 ## The security model, so you know what's a bug
 
@@ -16,7 +16,8 @@ Only the latest release/`main` is supported. There is no LTS branch — updates 
 - **Loopback by default.** The server binds `127.0.0.1`; binding wider _requires_ `DASHBOARD_PASSWORD` (HTTP Basic, constant-time compare) or the server refuses to start.
 - **DNS-rebinding guard.** Non-localhost `Host` headers are rejected (403) unless allow-listed via `ALLOWED_HOSTS`.
 - **No CORS headers are sent**, and `POST /api/config` accepts only `application/json`, so cross-origin browser requests can't reach state-changing endpoints.
-- **Host changes require re-supplying the token**, so a request can't redirect the stored token to an attacker's server.
+- **The API host is never taken from a request.** It comes from `PREFACTOR_API_HOST` (or the default), so nobody using the dashboard can point the server, or the token it holds, at another address.
+- **Browser hardening.** Every response sends a content security policy (own origin only, no framing), `X-Content-Type-Options` and `Referrer-Policy`.
 - **The cache stores projections, not raw payloads** — sensitive values wrapped `$sensitive` by the SDK are reduced to their labels; contents are never persisted.
 - **Zero runtime dependencies** on the server: the attack surface is Node's standard library and this repo's code.
 

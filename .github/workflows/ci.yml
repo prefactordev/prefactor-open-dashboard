@@ -1,7 +1,11 @@
-# CI: every push and PR runs the same gate contributors run locally with
-# `npm run verify` — lint, typecheck, tests (unit + API regression), build.
-# The test matrix pins the oldest supported Node (from package.json engines)
-# and current LTS lines, so "works on my machine" can't drift from the floor.
+# CI: every push to main and every PR runs the same gate contributors run
+# locally with `pnpm verify`, plus Windows, browser tests, a dependency audit,
+# and a boot test of the Docker image.
+#
+# Supply chain: actions are pinned to commit SHAs (tags can be moved), Node and
+# pnpm come from mise.lock with checksums, and pnpm-workspace.yaml blocks
+# install scripts and very new releases. No job gets write access or a secret,
+# and nothing is restored from a shared cache.
 
 name: CI
 
@@ -17,81 +21,98 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  lint:
-    name: Lint & format
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
+env:
+  # The action checks this release against mise's signed checksums.
+  MISE_VERSION: 2026.12.8
 
-  test:
-    name: Test (Node ${{ matrix.node }} on ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        node: [20, 22]
-        os: [ubuntu-latest]
-        include:
-          # The oldest engine we claim to support, and the platform most
-          # contributors' laptops actually run.
-          - node: 18.17.0
-            os: ubuntu-latest
-          - node: 22
-            os: windows-latest
+jobs:
+  verify:
+    name: Lint, types, build, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      # The API regression suite boots the built server, so build first.
-      - run: npm run build
-      # One cell enforces the coverage thresholds (vitest.config.ts); the rest
-      # run the plain suite — coverage numbers don't vary by OS or Node line.
-      - run: npm test
-        if: ${{ !(matrix.node == 22 && matrix.os == 'ubuntu-latest') }}
-      - run: npm run test:coverage
-        if: ${{ matrix.node == 22 && matrix.os == 'ubuntu-latest' }}
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: ${{ env.MISE_VERSION }}
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      # Includes the coverage thresholds in vitest.config.ts.
+      - run: pnpm verify
+
+  windows:
+    name: Build and test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: ${{ env.MISE_VERSION }}
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      # The API tests boot the built server, so build first.
+      - run: pnpm build
+      - run: pnpm test
 
   e2e:
-    name: Browser smoke (Playwright)
+    name: Browser tests (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: ${{ env.MISE_VERSION }}
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
       # Playwright boots demo mode itself (playwright.config.ts webServer).
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-traces
           path: test-results/
           retention-days: 7
 
-  docker:
-    name: Docker image builds
+  audit:
+    name: Dependency audit
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      # Build only — publishing happens in docker-publish.yml on release.
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          context: .
-          push: false
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: ${{ env.MISE_VERSION }}
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit signatures
+      - run: pnpm audit --audit-level=high
+
+  docker:
+    name: Docker image builds and starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Publishing happens in docker-publish.yml on release.
+      - run: docker build -t dashboard .
+      - name: Start it and check that it serves the app behind the password
+        run: |
+          docker run -d --name dashboard -p 8788:8788 -e DASHBOARD_PASSWORD=ci dashboard
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -u ci:ci http://localhost:8788/ | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8788/)" = 401
+      - run: docker logs dashboard
+        if: failure()

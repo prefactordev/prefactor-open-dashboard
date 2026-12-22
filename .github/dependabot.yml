@@ -1,7 +1,9 @@
 # Weekly dependency PRs, grouped so routine bumps arrive as one reviewable PR
-# instead of ten. Security updates still arrive individually and immediately.
+# instead of ten. Dependabot waits 3 days after a release by default.
+# Security updates skip the wait and arrive individually.
 version: 2
 updates:
+  # "npm" covers pnpm; it reads pnpm-lock.yaml.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -12,31 +14,20 @@ updates:
       production-dependencies:
         dependency-type: production
     ignore:
-      # typescript-eslint's peer range doesn't admit TS >= 6 yet; lift this
-      # once https://typescript-eslint.io ships support.
+      # typescript-eslint's peer range stops at TypeScript 6.0; lift this once
+      # https://typescript-eslint.io supports a newer one.
       - dependency-name: typescript
-        versions: [">=6"]
-      # React 19 + Recharts 3 is a deliberate migration (types, breaking chart
-      # APIs), not an auto-bump. Minors and patches still flow.
-      - dependency-name: react
-        update-types: [version-update:semver-major]
-      - dependency-name: react-dom
-        update-types: [version-update:semver-major]
-      - dependency-name: "@types/react"
-        update-types: [version-update:semver-major]
-      - dependency-name: "@types/react-dom"
-        update-types: [version-update:semver-major]
-      - dependency-name: recharts
-        update-types: [version-update:semver-major]
-      # Vite 7 requires Node >= 20.19, but package.json engines promise 18.17+
-      # (users on Node 18 build via `npm start`). Take these majors when the
-      # Node 18 floor is dropped; they also need manualChunks moved to the
-      # function form.
-      - dependency-name: vite
-        versions: [">=7"]
-      - dependency-name: "@vitejs/plugin-react"
-        versions: [">=5"]
+        versions: [">=6.1"]
+  # Updates the pinned commit SHA and the version comment beside it.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Change the Node major together with mise.toml and .nvmrc.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
