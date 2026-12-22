@@ -9,10 +9,10 @@ const apiPort = process.env.PORT ?? "8788";
 export default defineConfig({
   plugins: [react()],
   build: {
-    // recharts alone minifies to ~565kB; it's split into its own cached chunk
+    // react and recharts minify to ~680kB together; they're split into its own cached chunk
     // below, so the default 500kB warning would only ever nag about a
     // third-party fact nothing here can change.
-    chunkSizeWarningLimit: 600,
+    chunkSizeWarningLimit: 750,
     rolldownOptions: {
       output: {
         // The charting library is ~4× the app itself and changes only when
