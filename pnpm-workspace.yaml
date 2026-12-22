@@ -9,11 +9,6 @@ ignoreScripts: true
 allowBuilds:
   fsevents: false
 
-# Refuse versions published in the last 7 days (in minutes). Malicious releases
-# are usually caught and unpublished sooner than that.
-minimumReleaseAge: 10080
-minimumReleaseAgeStrict: true
-
 # Refuse a release with weaker publishing evidence (provenance, trusted
 # publisher) than earlier ones, a sign of a stolen token.
 trustPolicy: no-downgrade

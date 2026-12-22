@@ -13,7 +13,7 @@ pnpm demo     # full dashboard on http://localhost:8788 with synthetic data — 
 
 The Node and pnpm versions are pinned in `mise.toml`, with checksums in `mise.lock`. If you use [mise](https://mise.jdx.dev), read `mise.toml`, then run `mise trust && mise install` before `pnpm install`. mise is optional: any Node that satisfies `engines` in `package.json` works with [pnpm](https://pnpm.io/installation), and `.nvmrc` still works for nvm.
 
-Use pnpm, not npm. `pnpm-workspace.yaml` blocks dependency install scripts and refuses versions published in the last 7 days; npm ignores both rules.
+Use pnpm, not npm. `pnpm-workspace.yaml` blocks dependency install scripts, and pnpm holds back versions less than a day old by default.
 
 `pnpm demo` boots a synthetic Prefactor API (`scripts/mock-upstream.mjs`) and points the dashboard at it, so every tab has data. To develop against a real account instead, use `pnpm dev` (Vite with live reload on :5173) with your token in `.env` or the Admin panel.
 
