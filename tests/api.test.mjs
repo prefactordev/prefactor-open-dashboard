@@ -123,17 +123,17 @@ describe("GET /api/config", () => {
   it("reports token state and host — never the token itself", async () => {
     const { status, json, body } = await getJson("/api/config");
     expect(status).toBe(200);
-    expect(json).toEqual({ tokenSet: true, host: mockUrl, fromEnv: true });
+    expect(json).toEqual({ tokenSet: true, host: mockUrl, fromEnv: true, hostLocked: true });
     expect(body.toString()).not.toContain(mock.token);
   });
 });
 
 describe("POST /api/config", () => {
-  const post = (payload, headers = {}) =>
+  const post = (payload, { port = dash.port, headers = {} } = {}) =>
     new Promise((resolve, reject) => {
-      const body = JSON.stringify(payload);
+      const body = typeof payload === "string" ? payload : JSON.stringify(payload);
       const req = http.request(
-        { host: "127.0.0.1", port: dash.port, path: "/api/config", method: "POST", headers: { "content-type": "application/json", ...headers } },
+        { host: "127.0.0.1", port, path: "/api/config", method: "POST", headers: { "content-type": "application/json", ...headers } },
         (res) => {
           const chunks = [];
           res.on("data", (c) => chunks.push(c));
@@ -178,6 +178,41 @@ describe("POST /api/config", () => {
     const res = await post({ token: "wrong-token" });
     expect(res.status).toBe(400);
     expect(res.json.error).toMatch(/https/);
+  });
+
+  it("refuses a host change when the environment or a password fixes the host", async () => {
+    const change = { token: "anything", host: "https://internal.example.com" };
+    expect(await post(change)).toMatchObject({ status: 403, json: { error: expect.stringMatching(/PREFACTOR_API_HOST/) } });
+
+    const shared = await startDashboard({ DASHBOARD_PASSWORD: "hunter2", DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-shared-")) });
+    try {
+      const headers = { authorization: `Basic ${Buffer.from("u:hunter2").toString("base64")}` };
+      expect((await post(change, { port: shared.port, headers })).status).toBe(403);
+    } finally {
+      shared.child.kill();
+    }
+  });
+
+  it("lets a local user choose a host, and hides internals when it can't be reached", async () => {
+    const local = await startDashboard({ DATA_DIR: await mkdtemp(join(tmpdir(), "pfdash-local-")) });
+    try {
+      const port = local.port;
+      expect(JSON.parse((await rawGet(port, "/api/config")).body.toString()).hostLocked).toBe(false);
+      const closed = await freePort();
+      const res = await post({ token: "x", host: `https://127.0.0.1:${closed}/` }, { port });
+      expect(res.status).toBe(400);
+      expect(res.json.error).toBe(`Could not reach https://127.0.0.1:${closed}. Check the address, and see the server log for details.`);
+      for (const host of ["https://user:pw@example.com", "https://example.com/?x=1", "https://"]) {
+        expect((await post({ token: "x", host }, { port })).json.error).toMatch(/host must be/);
+      }
+    } finally {
+      local.child.kill();
+    }
+  });
+
+  it("rejects malformed JSON without echoing parser output", async () => {
+    expect(await post("{nope")).toEqual({ status: 400, json: { error: "body is not valid JSON" } });
+    expect(await post("null")).toEqual({ status: 400, json: { error: "body must be a JSON object" } });
   });
 
   it("rejects oversized bodies and keeps serving", async () => {
@@ -281,6 +316,15 @@ describe("security guards", () => {
   it("403s requests with an unexpected Host header (DNS-rebinding guard)", async () => {
     const res = await rawGet(dash.port, "/api/data", { host: "attacker.example.com" });
     expect(res.status).toBe(403);
+  });
+
+  it("sends security headers on every kind of response", async () => {
+    for (const [path, headers] of [["/"], ["/api/config"], ["/api/data", { host: "attacker.example.com" }]]) {
+      const res = await rawGet(dash.port, path, headers);
+      expect(res.headers["x-content-type-options"]).toBe("nosniff");
+      expect(res.headers["referrer-policy"]).toBe("no-referrer");
+      expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    }
   });
 
   it("accepts localhost Host headers with and without a port", async () => {

@@ -33,11 +33,21 @@ All notable changes to this project are documented here. The format follows
 
 - **Breaking:** Node 26 or newer is required (was 18.17), and the project
   installs with pnpm instead of npm.
+- **Breaking:** on an instance with `DASHBOARD_PASSWORD` set, the Admin panel can
+  no longer change the API host. Set `PREFACTOR_API_HOST` instead.
 - The Docker image runs on Node 26.
+- Current Claude and OpenAI models are priced, including cached tokens and
+  long-prompt rates. Claude Sonnet 5 drops to its current list price.
+- Responses send a content security policy and other security headers.
 - Updated to React 19, Recharts 3 and Vite 8.
 
 ### Fixed
 
+- Model ids with a date or provider prefix, such as
+  `claude-haiku-4-5-20251001`, are priced instead of counting as $0.
+- LLM calls from SDKs that report usage under `result_payload.response` appear
+  in the Cost tab. The cache is refetched once after upgrading.
+- Admin panel errors no longer include internal error text.
 - Runs and spans older than `BACKFILL_HORIZON_DAYS` are no longer refetched on
   every sync.
 - A run's finish time is stored in UTC when its status changes.

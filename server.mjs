@@ -75,6 +75,10 @@ const PORT = Number(env("PORT") || 8788);
 const BIND_HOST = env("BIND_HOST") || "127.0.0.1";
 const PASSWORD = env("DASHBOARD_PASSWORD") || null;
 const TOKEN_FROM_ENV = Boolean(process.env.PREFACTOR_API_TOKEN);
+// The Admin panel makes this server call the API host. A password means other
+// people use this instance, and none of them should be able to aim it at another
+// address, so there (or when the environment sets it) the host is fixed.
+const HOST_LOCKED = Boolean(PASSWORD || process.env.PREFACTOR_API_HOST);
 
 // Binding beyond loopback publishes an API token and all of your agent
 // telemetry to anyone who can reach the port. Require a password for that.
@@ -233,13 +237,29 @@ sync.events.on("update", (info) => {
 // JSON-only bodies force a CORS preflight, and this server sends no CORS
 // headers, so a foreign origin can't POST here from a browser.
 
+/** A problem with the request itself: its message is safe to show the caller. */
+class BadRequest extends Error {}
+
+/** An https URL reduced to origin + path: no credentials, query or fragment. */
+function parseHost(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new BadRequest("host must be a valid https:// address");
+  }
+  if (url.protocol !== "https:") throw new BadRequest("host must be https://…");
+  if (url.username || url.password || url.search || url.hash) throw new BadRequest("host must be a plain https:// address");
+  return (url.origin + url.pathname).replace(/\/+$/, "");
+}
+
 function readBody(req, maxBytes = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > maxBytes) reject(new Error("body too large"));
+      if (size > maxBytes) reject(new BadRequest("body too large"));
       else chunks.push(c);
     });
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
@@ -257,6 +277,7 @@ async function handleConfig(req, res) {
         // True when the token comes from the environment: the Admin panel can't
         // override it, and it survives restarts by definition.
         fromEnv: TOKEN_FROM_ENV,
+        hostLocked: HOST_LOCKED,
       }),
     );
     return;
@@ -267,27 +288,48 @@ async function handleConfig(req, res) {
     return;
   }
   try {
-    const body = JSON.parse(await readBody(req));
+    const text = await readBody(req);
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new BadRequest("body is not valid JSON");
+    }
+    if (body === null || typeof body !== "object") throw new BadRequest("body must be a JSON object");
     const suppliedToken = typeof body.token === "string" && body.token.trim() !== "" ? body.token.trim() : null;
-    const newHost = typeof body.host === "string" && body.host.trim() !== "" ? body.host.trim().replace(/\/+$/, "") : HOST;
+    const suppliedHost = typeof body.host === "string" ? body.host.trim().replace(/\/+$/, "") : "";
+    const newHost = parseHost(suppliedHost || HOST);
+    const hostChanged = suppliedHost !== "" && suppliedHost !== HOST && newHost !== HOST;
     const newToken = suppliedToken ?? TOKEN;
-    if (!newToken) throw new Error("token is required");
-    if (!/^https:\/\//.test(newHost)) throw new Error("host must be https://…");
+    if (!newToken) throw new BadRequest("token is required");
     // Never send the stored token to a host the caller merely names: that
     // would let a request carrying no credential of its own exfiltrate the
     // admin token to an arbitrary server. Changing host requires re-supplying
     // the token, so the caller must already possess it.
-    if (newHost !== HOST && !suppliedToken) {
+    if (hostChanged && !suppliedToken) {
       res.writeHead(400, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: "Changing the API host requires re-entering the API token." }));
       return;
     }
 
+    if (hostChanged && HOST_LOCKED) {
+      res.writeHead(403, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "The API host is fixed on this server. Set PREFACTOR_API_HOST where it runs to change it." }));
+      return;
+    }
+
     // Prove the token works (and matches the host) before saving anything.
-    const check = await fetch(`${newHost}/api/v1/account`, {
-      headers: { Authorization: `Bearer ${newToken}`, Accept: "application/json" },
-      signal: AbortSignal.timeout(20_000), // an unreachable host must fail, not hang the panel
-    });
+    let check;
+    try {
+      check = await fetch(`${newHost}/api/v1/account`, {
+        headers: { Authorization: `Bearer ${newToken}`, Accept: "application/json" },
+        redirect: "error", // the API never redirects; following one could reach an internal address
+        signal: AbortSignal.timeout(20_000), // an unreachable host must fail, not hang the panel
+      });
+    } catch (err) {
+      console.warn(`[config] could not reach ${newHost}: ${err?.cause?.message ?? err?.message ?? err}`);
+      throw new BadRequest(`Could not reach ${newHost}. Check the address, and see the server log for details.`);
+    }
     if (!check.ok) {
       res.writeHead(400, { "content-type": "application/json" });
       res.end(
@@ -307,8 +349,10 @@ async function handleConfig(req, res) {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, tokenSet: true, host: HOST, persisted }));
   } catch (err) {
-    res.writeHead(400, { "content-type": "application/json" });
-    res.end(JSON.stringify({ error: err?.message ?? String(err) }));
+    const expected = err instanceof BadRequest;
+    if (!expected) console.error(`[config] ${err?.stack ?? err}`);
+    res.writeHead(expected ? 400 : 500, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: expected ? err.message : "Internal error. See the server log." }));
   }
 }
 
@@ -361,7 +405,8 @@ function serveStatic(res, urlPath) {
     body = readFileSync(file);
   } catch (err) {
     res.writeHead(500, { "content-type": "text/plain" });
-    res.end(`Could not read ${rel}: ${err?.message ?? err}\n`);
+    console.error(`[server] could not read ${file}: ${err?.message ?? err}`);
+    res.end("Could not read that file. See the server log.\n");
     return;
   }
   res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
@@ -415,7 +460,18 @@ function hostAllowed(req) {
   return !LOOPBACK.includes(BIND_HOST);
 }
 
+// Everything the page needs comes from this server. Charts set inline styles;
+// nothing needs inline scripts, other origins, or to be shown in a frame.
+const SECURITY_HEADERS = {
+  "content-security-policy":
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; " +
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+};
+
 function handleRequest(req, res) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
   if (!hostAllowed(req)) {
     res.writeHead(403, { "content-type": "text/plain" });
     res.end("Forbidden: unexpected Host header. Reach this dashboard at http://localhost:" + PORT + "/\n");

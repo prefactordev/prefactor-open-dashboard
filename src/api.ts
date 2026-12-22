@@ -79,6 +79,8 @@ export interface ServerConfig {
   host: string;
   /** Token comes from an env var: the panel can't override it. */
   fromEnv?: boolean;
+  /** The API host can only be changed where the server runs. */
+  hostLocked?: boolean;
   /** Whether the saved token will survive a restart. */
   persisted?: boolean;
 }

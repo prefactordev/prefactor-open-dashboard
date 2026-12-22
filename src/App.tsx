@@ -71,7 +71,7 @@ function ThemeToggle() {
  * local server (in .env), and is write-only — nothing in the browser can
  * read it back.
  */
-function AdminPanel(props: { host: string; tokenSet: boolean; fromEnv: boolean; onClose: () => void; onSaved: () => void }) {
+function AdminPanel(props: { host: string; tokenSet: boolean; fromEnv: boolean; hostLocked: boolean; onClose: () => void; onSaved: () => void }) {
   const [token, setToken] = useState("");
   const [host, setHost] = useState(props.host);
   const [busy, setBusy] = useState(false);
@@ -145,8 +145,8 @@ function AdminPanel(props: { host: string; tokenSet: boolean; fromEnv: boolean; 
           />
         </label>
         <label className="field">
-          <span>API host</span>
-          <input type="text" value={host} onChange={(e) => setHost(e.target.value)} spellCheck={false} />
+          <span>API host {props.hostLocked && <em>(set PREFACTOR_API_HOST on the server to change it)</em>}</span>
+          <input type="text" value={host} onChange={(e) => setHost(e.target.value)} spellCheck={false} readOnly={props.hostLocked} />
         </label>
         {error && <div className="error-box">{error}</div>}
         {warning && (
@@ -204,16 +204,19 @@ function Shell() {
   }, [d]);
 
   // Admin panel state; opens automatically when the server has no token yet.
-  const [admin, setAdmin] = useState<{ open: boolean; tokenSet: boolean; host: string; fromEnv: boolean }>({
+  const [admin, setAdmin] = useState<{ open: boolean; tokenSet: boolean; host: string; fromEnv: boolean; hostLocked: boolean }>({
     open: false,
     tokenSet: true,
     host: "",
+    hostLocked: false,
     fromEnv: false,
   });
   useEffect(() => {
     const forced = new URLSearchParams(location.search).has("admin");
     getConfig()
-      .then((c) => setAdmin({ open: !c.tokenSet || forced, tokenSet: c.tokenSet, host: c.host, fromEnv: Boolean(c.fromEnv) }))
+      .then((c) =>
+        setAdmin({ open: !c.tokenSet || forced, tokenSet: c.tokenSet, host: c.host, fromEnv: Boolean(c.fromEnv), hostLocked: Boolean(c.hostLocked) }),
+      )
       .catch(() => {});
   }, []);
 
@@ -234,6 +237,7 @@ function Shell() {
       {admin.open && (
         <AdminPanel
           host={admin.host}
+          hostLocked={admin.hostLocked}
           tokenSet={admin.tokenSet}
           fromEnv={admin.fromEnv}
           onClose={() => setAdmin((a) => ({ ...a, open: false }))}
