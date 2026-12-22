@@ -19,10 +19,10 @@ Use pnpm, not npm. `pnpm-workspace.yaml` blocks dependency install scripts and r
 
 ## Before you open a PR
 
-Run the same gate CI runs:
+Run the main CI gate:
 
 ```bash
-pnpm verify   # lint + typecheck + tests + build
+pnpm verify   # lint + formatting + typecheck + build + tests
 ```
 
 Or piecemeal: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format`.

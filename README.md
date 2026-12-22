@@ -220,7 +220,7 @@ Other honest notes: **cost is derived, not stored** (tokens × your price table)
 ```bash
 pnpm dev        # Vite dev server (localhost:5173) + API server, live reload
 pnpm demo       # full dashboard on synthetic data — no account needed
-pnpm verify     # everything CI runs: lint + typecheck + tests + build
+pnpm verify     # the main CI gate: lint + formatting + typecheck + build + tests
 pnpm test           # the test suite alone (unit + sync engine + API regression)
 pnpm test:e2e   # Playwright browser smoke — boots demo mode itself
 pnpm shots      # regenerate the README screenshots from demo mode
@@ -231,7 +231,7 @@ pnpm server     # API/sync server only, without the auto-build step
 
 Layout: `src/lib/*.ts` is pure aggregation over the cached snapshot (easy to test and to extend); `src/tabs/*` is one file per tab; `server/sync.mjs` owns all platform-API traffic; `src/palette.ts` + `src/styles.css` hold brand tokens and a series palette whose ORDER is the colorblind-safety mechanism (adjacent pairs are separated in both light and dark). If you change the hues, verify adjacent-pair separation rather than picking by eye.
 
-Tests live in `tests/` and `e2e/`: pure-function unit tests for every metric library, in-process regression tests for the sync engine and its projection (`tests/sync.test.mjs`), black-box HTTP tests of the whole server (`tests/api.test.mjs`) — auth, host-header guard, gzip, path traversal, and the exact `/api/*` response shapes — and a Playwright smoke suite (`e2e/`) that renders every tab in a real browser against demo mode. CI enforces coverage thresholds on the metric libraries and sync engine. See [CONTRIBUTING.md](CONTRIBUTING.md) for what your change needs.
+Tests live in `tests/` and `e2e/`: pure-function unit tests for every metric library, in-process regression tests for the sync engine and its projection (`tests/sync.test.mjs`, with its failure paths in `tests/sync-failures.test.mjs`), black-box HTTP tests of the whole server (`tests/api.test.mjs`) — auth, host-header guard, gzip, path traversal, and the exact `/api/*` response shapes — and a Playwright smoke suite (`e2e/`) that renders every tab in a real browser against demo mode. CI enforces coverage thresholds on the metric libraries and sync engine. See [CONTRIBUTING.md](CONTRIBUTING.md) for what your change needs.
 
 Releases are automated: [release-please](https://github.com/googleapis/release-please) maintains a release PR from conventional commits (`fix:` → patch, `feat:` → minor); merging it tags a release, which publishes the Docker image to `ghcr.io` for `linux/amd64` and `linux/arm64`.
 
