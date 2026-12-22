@@ -45,9 +45,9 @@ The API regression suite (`tests/api.test.mjs`) is the contract: `/api/data`, `/
 - The server (`server.mjs`, `server/`, `scripts/`) is **zero-dependency Node ESM** on purpose — a monitoring tool holding an API token should have no supply chain to audit. Don't add runtime dependencies there; dev-dependencies for the frontend/tooling are fine.
 - Comments explain _why_, not _what_ — especially for anything security-relevant or anything that looks removable but isn't. Follow the existing style.
 
-## Commit messages
+## Changelog
 
-Releases are cut by release-please from [conventional commits](https://www.conventionalcommits.org/): `fix:` -> patch, `feat:` -> minor, `feat!:` or a `BREAKING CHANGE:` footer -> major. Other prefixes (`docs:`, `test:`, `chore:`) are welcome and ship with the next release.
+If your change affects people running the dashboard, add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
 
 ## Reporting bugs and proposing features
 

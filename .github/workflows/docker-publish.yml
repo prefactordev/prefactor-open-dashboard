@@ -1,7 +1,7 @@
 # Publishes the Docker image to GitHub Container Registry:
 #   ghcr.io/<owner>/prefactor-open-dashboard
 #
-# Runs when a release is published (tagged vX.Y.Z by release-please), and can
+# Runs when a release is published with a vX.Y.Z tag, and can
 # be run by hand from the Actions tab. Multi-arch: amd64 for servers, arm64
 # for Apple Silicon and Graviton.
 

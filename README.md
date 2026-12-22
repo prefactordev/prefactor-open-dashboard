@@ -235,7 +235,7 @@ Layout: `src/lib/*.ts` is pure aggregation over the cached snapshot (easy to tes
 
 Tests live in `tests/` and `e2e/`: pure-function unit tests for every metric library, in-process regression tests for the sync engine and its projection (`tests/sync.test.mjs`, with its failure paths in `tests/sync-failures.test.mjs`), black-box HTTP tests of the whole server (`tests/api.test.mjs`) — auth, host-header guard, gzip, path traversal, and the exact `/api/*` response shapes — and a Playwright smoke suite (`e2e/`) that renders every tab in a real browser against demo mode. CI enforces coverage thresholds on the metric libraries and sync engine. See [CONTRIBUTING.md](CONTRIBUTING.md) for what your change needs.
 
-Releases are automated: [release-please](https://github.com/googleapis/release-please) maintains a release PR from conventional commits (`fix:` → patch, `feat:` → minor); merging it tags a release, which publishes the Docker image to `ghcr.io` for `linux/amd64` and `linux/arm64`.
+To release: bump `version` in `package.json`, move the **Unreleased** notes in [CHANGELOG.md](CHANGELOG.md) under the new version, and publish a GitHub release tagged `vX.Y.Z`. Publishing it pushes the Docker image to `ghcr.io` for `linux/amd64` and `linux/arm64`.
 
 ## License
 
