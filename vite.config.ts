@@ -13,13 +13,13 @@ export default defineConfig({
     // below, so the default 500kB warning would only ever nag about a
     // third-party fact nothing here can change.
     chunkSizeWarningLimit: 600,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // The charting library is ~4× the app itself and changes only when
         // dependencies bump; splitting it lets the app chunk stay small and
         // the vendor chunk stay browser-cached across app updates.
-        manualChunks: {
-          vendor: ["react", "react-dom", "recharts"],
+        codeSplitting: {
+          groups: [{ name: "vendor", test: /node_modules/ }],
         },
       },
     },

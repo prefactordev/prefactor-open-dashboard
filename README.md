@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/prefactordev/prefactor-open-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/prefactordev/prefactor-open-dashboard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Node >= 18.17](https://img.shields.io/badge/node-%3E%3D18.17-brightgreen)](package.json)
+[![Node >= 22.13](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen)](package.json)
 
 A local, open-source dashboard for your [Prefactor](https://prefactor.tech) agent telemetry — risk, quality, and cost across every agent in your account, computed from your own raw spans. Runs on your machine, updates live, and your API token never leaves it.
 
@@ -10,7 +10,7 @@ A local, open-source dashboard for your [Prefactor](https://prefactor.tech) agen
 
 ## Quick start
 
-You need [Node.js 18.17 or newer](https://nodejs.org) (`node --version` to check) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@12`). Nothing else — no database, no Docker, no account beyond the Prefactor one you already have.
+You need [Node.js 22.13 or newer](https://nodejs.org) (`node --version` to check) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@12`). Nothing else — no database, no Docker, no account beyond the Prefactor one you already have.
 
 ```bash
 git clone https://github.com/prefactordev/prefactor-open-dashboard.git

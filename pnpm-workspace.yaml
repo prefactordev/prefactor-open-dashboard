@@ -4,10 +4,9 @@
 # Supply-chain rules. Loosen them only for one named package, and say why.
 
 # Never run install scripts, a common way for npm malware to execute. Nothing
-# here needs one: esbuild's only speeds up its CLI.
+# here needs one.
 ignoreScripts: true
 allowBuilds:
-  esbuild: false
   fsevents: false
 
 # Refuse versions published in the last 7 days (in minutes). Malicious releases
