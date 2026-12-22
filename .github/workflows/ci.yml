@@ -50,11 +50,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        # The oldest Node that package.json "engines" allows, then newer LTS lines.
-        node: ["22.13.0", "24", "26"]
+        # The oldest Node that package.json "engines" allows, then the LTS lines
+        # up to the pinned one, which the other jobs use.
+        node: ["22.13.0", "24"]
         include:
           - os: windows-latest
-            node: "22.24.0"
+            node: "26"
     env:
       # Overrides the version in mise.toml.
       MISE_NODE_VERSION: ${{ matrix.node }}

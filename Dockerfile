@@ -16,17 +16,17 @@
 
 # Pinned by digest: a tag can be re-pointed at a different image, a digest can't.
 # Dependabot updates both FROM lines.
-FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# Corepack ships with Node 22. It installs the pnpm version named in
-# package.json's "packageManager" and checks the registry signature.
-RUN corepack enable && pnpm install --frozen-lockfile
+# Installs the exact pnpm version named in package.json's "packageManager".
+RUN npm install -g --ignore-scripts "$(node -p 'require("./package.json").packageManager')" \
+  && pnpm install --frozen-lockfile
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src ./src
 RUN pnpm build
 
-FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 WORKDIR /app
 ENV NODE_ENV=production \
     DATA_DIR=/data \

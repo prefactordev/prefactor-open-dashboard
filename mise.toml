@@ -5,9 +5,9 @@
 # review the mise.lock diff (every URL must be on nodejs.org).
 
 [tools]
-# Exact version, never "22" or "latest", so upgrades only arrive as a diff.
-# Keep the major in step with CI and the Dockerfile.
-node = "22.24.0"
+# Exact version, never "26" or "latest", so upgrades only arrive as a diff.
+# Keep the major in step with .nvmrc and the Dockerfile.
+node = "26.15.1"
 # Keep in step with "packageManager" in package.json.
 pnpm = "12.29.0"
 
