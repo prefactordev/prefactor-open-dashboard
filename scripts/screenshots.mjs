@@ -1,7 +1,7 @@
 // Regenerates the per-tab screenshots in docs/ from demo mode, so the README
 // always shows what the current code actually renders.
 //
-//   npm run shots
+//   pnpm shots
 //
 // Boots the demo (synthetic data), waits for the sync to finish AND for the
 // quality-detail pass to cover enough runs that the evals tab looks real,

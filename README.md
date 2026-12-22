@@ -10,25 +10,25 @@ A local, open-source dashboard for your [Prefactor](https://prefactor.tech) agen
 
 ## Quick start
 
-You need [Node.js 18.17 or newer](https://nodejs.org) (`node --version` to check). Nothing else — no database, no Docker, no account beyond the Prefactor one you already have.
+You need [Node.js 18.17 or newer](https://nodejs.org) (`node --version` to check) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@12`). Nothing else — no database, no Docker, no account beyond the Prefactor one you already have.
 
 ```bash
 git clone https://github.com/prefactordev/prefactor-open-dashboard.git
 cd prefactor-open-dashboard
-npm install
-npm start
+pnpm install
+pnpm start
 ```
 
 Then open **http://localhost:8788**. The dashboard opens an **Admin** panel asking for your Prefactor API token — paste it, click _Save & connect_, and data starts filling in within seconds.
 
-That's it. `npm start` builds the app the first time and serves it; later starts skip the build.
+That's it. `pnpm start` builds the app the first time and serves it; later starts skip the build.
 
-> No git? Download the repository as a ZIP, unzip it, then run `npm install && npm start` in the folder.
+> No git? Download the repository as a ZIP, unzip it, then run `pnpm install && pnpm start` in the folder.
 
 ### Try it without an account
 
 ```bash
-npm run demo
+pnpm demo
 ```
 
 Boots the dashboard against a **synthetic Prefactor API** (`scripts/mock-upstream.mjs`) with three agents and two weeks of realistic data — LLM calls with token usage, risk scores, sensitive-data labels, killswitch events, HITL approvals, human feedback, and eval scores. Every tab lights up; nothing leaves your machine; no token needed. It's the same synthetic upstream the API regression tests run against.
@@ -62,7 +62,7 @@ The quality split is by **who created the signal**: Prefactor renders `quality_s
 |            **Quality · Prefactor**             |         **Quality · Your evals**         |
 | ![Quality tab](docs/tab-quality-prefactor.png) | ![Evals tab](docs/tab-quality-evals.png) |
 
-<sub>Screenshots are captured from `npm run demo` (synthetic data) by `npm run shots`, so they always match what the current code renders.</sub>
+<sub>Screenshots are captured from `pnpm demo` (synthetic data) by `pnpm shots`, so they always match what the current code renders.</sub>
 
 ## Actions taken — what counts, and how to make each show up
 
@@ -132,10 +132,10 @@ It runs the same anywhere Node runs. Two things change when it isn't on your lap
 **1. Give it a persistent disk.** Point `DATA_DIR` at a mounted volume. The cache and the saved token live there, so redeploys don't re-download your history:
 
 ```bash
-DATA_DIR=/data BIND_HOST=0.0.0.0 DASHBOARD_PASSWORD=… PREFACTOR_API_TOKEN=… npm start
+DATA_DIR=/data BIND_HOST=0.0.0.0 DASHBOARD_PASSWORD=… PREFACTOR_API_TOKEN=… pnpm start
 ```
 
-(That inline syntax is POSIX. On Windows use `$env:DATA_DIR="D:\data"; npm start` in PowerShell, or a `.env` file — the server reads one either way.)
+(That inline syntax is POSIX. On Windows use `$env:DATA_DIR="D:\data"; pnpm start` in PowerShell, or a `.env` file — the server reads one either way.)
 
 Without a persistent `DATA_DIR`, every restart re-backfills from scratch — correct, but slow and rude to the API.
 
@@ -161,7 +161,7 @@ Price table: edit `PRICES` in `src/lib/cost.ts` to match the models you run. A m
 
 ## Troubleshooting
 
-**"Port 8788 is already in use"** — another copy is probably running; open http://localhost:8788. Otherwise start on another port: `PORT=8790 npm start` (PowerShell: `$env:PORT=8790; npm start` · cmd: `set PORT=8790 && npm start`).
+**"Port 8788 is already in use"** — another copy is probably running; open http://localhost:8788. Otherwise start on another port: `PORT=8790 pnpm start` (PowerShell: `$env:PORT=8790; pnpm start` · cmd: `set PORT=8790 && pnpm start`).
 
 **The Admin panel rejects my token** — you likely pasted the SDK ingestion key (`pf_…`) instead of an admin/session token (`eyJ…`). See _Getting your API token_ above.
 
@@ -218,15 +218,15 @@ Other honest notes: **cost is derived, not stored** (tokens × your price table)
 ## Development
 
 ```bash
-npm run dev        # Vite dev server (localhost:5173) + API server, live reload
-npm run demo       # full dashboard on synthetic data — no account needed
-npm run verify     # everything CI runs: lint + typecheck + tests + build
-npm test           # the test suite alone (unit + sync engine + API regression)
-npm run test:e2e   # Playwright browser smoke — boots demo mode itself
-npm run shots      # regenerate the README screenshots from demo mode
-npm run typecheck  # tsc --noEmit
-npm run build      # typecheck + production build into dist/
-npm run server     # API/sync server only, without the auto-build step
+pnpm dev        # Vite dev server (localhost:5173) + API server, live reload
+pnpm demo       # full dashboard on synthetic data — no account needed
+pnpm verify     # everything CI runs: lint + typecheck + tests + build
+pnpm test           # the test suite alone (unit + sync engine + API regression)
+pnpm test:e2e   # Playwright browser smoke — boots demo mode itself
+pnpm shots      # regenerate the README screenshots from demo mode
+pnpm typecheck  # tsc --noEmit
+pnpm build      # typecheck + production build into dist/
+pnpm server     # API/sync server only, without the auto-build step
 ```
 
 Layout: `src/lib/*.ts` is pure aggregation over the cached snapshot (easy to test and to extend); `src/tabs/*` is one file per tab; `server/sync.mjs` owns all platform-API traffic; `src/palette.ts` + `src/styles.css` hold brand tokens and a series palette whose ORDER is the colorblind-safety mechanism (adjacent pairs are separated in both light and dark). If you change the hues, verify adjacent-pair separation rather than picking by eye.

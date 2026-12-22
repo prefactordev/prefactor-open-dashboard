@@ -1,9 +1,9 @@
-// Runs before `npm start`. Builds the frontend only when it's missing or
-// stale, so a fresh clone can go straight to `npm start` without anyone
+// Runs before `pnpm start`. Builds the frontend only when it's missing or
+// stale, so a fresh clone can go straight to `pnpm start` without anyone
 // remembering to build first. A normal restart skips this in milliseconds.
 //
-// The build steps are invoked as `node <local-bin>` rather than `npm run
-// build`: spawning npm.cmd on Windows needs a shell (Node blocks .cmd without
+// The build steps are invoked as `node <local-bin>` rather than `pnpm
+// build`: spawning pnpm.cmd on Windows needs a shell (Node blocks .cmd without
 // one since CVE-2024-27980), and passing args through a shell is deprecated.
 // Calling the JS entrypoints directly sidesteps both.
 
@@ -43,7 +43,7 @@ const reason = needsBuild();
 if (!reason) process.exit(0);
 
 if (!existsSync(VITE) || !existsSync(TSC)) {
-  console.error("Dependencies are missing. Run `npm install` first, then `npm start`.");
+  console.error("Dependencies are missing. Run `pnpm install` first, then `pnpm start`.");
   process.exit(1);
 }
 
@@ -52,7 +52,7 @@ console.log(`Building the dashboard (${reason})... this takes a few seconds and 
 const run = (label, args) => {
   const res = spawnSync(process.execPath, args, { cwd: ROOT, stdio: "inherit" });
   if (res.status !== 0) {
-    console.error(`\n${label} failed. Fix the error above, then run \`npm start\` again.`);
+    console.error(`\n${label} failed. Fix the error above, then run \`pnpm start\` again.`);
     process.exit(res.status ?? 1);
   }
 };

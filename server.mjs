@@ -4,7 +4,7 @@
 //   1. Run the background sync (server/sync.mjs) and serve its cached snapshot
 //      at /api/data, plus a live event stream at /api/events. The admin API
 //      token is used only here, server-side, and no endpoint ever returns it.
-//   2. Serve the built frontend from ./dist (built automatically by `npm start`).
+//   2. Serve the built frontend from ./dist (built automatically by `pnpm start`).
 //
 // Config comes from environment variables or a local .env file:
 //   PREFACTOR_API_TOKEN  (required) admin/session API token — NOT the SDK ingestion key
@@ -327,7 +327,7 @@ const MIME = {
 function serveStatic(res, urlPath) {
   const dist = join(ROOT, "dist");
   if (!existsSync(join(dist, "index.html"))) {
-    // Reachable only when someone runs `node server.mjs` directly; `npm start`
+    // Reachable only when someone runs `node server.mjs` directly; `pnpm start`
     // builds first. Answer in the browser rather than in a terminal they may
     // not be looking at.
     res.writeHead(503, { "content-type": "text/html; charset=utf-8" });
@@ -337,8 +337,8 @@ function serveStatic(res, urlPath) {
         `div{max-width:32rem;padding:2rem}code{background:#0a1613;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:2px 7px}` +
         `h1{font-size:18px;margin:0 0 .75rem}p{color:#9fb2ac}</style>` +
         `<div><h1>The dashboard hasn't been built yet</h1>` +
-        `<p>Stop this server and run <code>npm start</code> — it builds automatically, then serves the dashboard.</p>` +
-        `<p>For live-reloading development, use <code>npm run dev</code> instead.</p></div>`,
+        `<p>Stop this server and run <code>pnpm start</code> — it builds automatically, then serves the dashboard.</p>` +
+        `<p>For live-reloading development, use <code>pnpm dev</code> instead.</p></div>`,
     );
     return;
   }
@@ -461,7 +461,7 @@ http
     if (err.code === "EADDRINUSE") {
       console.error(
         `Port ${PORT} is already in use — the dashboard may already be running at http://localhost:${PORT}.\n` +
-          `Close the other copy, or start this one on a different port:  PORT=8790 npm start`,
+          `Close the other copy, or start this one on a different port:  PORT=8790 pnpm start`,
       );
       process.exit(1);
     }

@@ -17,9 +17,9 @@ body:
     id: repro
     attributes:
       label: How can we reproduce it?
-      description: If it reproduces with `npm run demo` (synthetic data, no account needed), say so — that makes it fixable by anyone.
+      description: If it reproduces with `pnpm demo` (synthetic data, no account needed), say so — that makes it fixable by anyone.
       placeholder: |
-        1. npm run demo
+        1. pnpm demo
         2. Open the Cost tab
         3. ...
     validations:

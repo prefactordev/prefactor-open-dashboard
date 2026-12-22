@@ -1,4 +1,4 @@
-// Dev runner: starts the API/sync server and Vite together, so `npm run dev`
+// Dev runner: starts the API/sync server and Vite together, so `pnpm dev`
 // is the only command you need. Vite serves the UI on :5173 with live reload
 // and proxies /api to the server on :8788.
 //
@@ -14,7 +14,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const VITE = join(ROOT, "node_modules", "vite", "bin", "vite.js");
 
 if (!existsSync(VITE)) {
-  console.error("Dependencies are missing. Run `npm install` first, then `npm run dev`.");
+  console.error("Dependencies are missing. Run `pnpm install` first, then `pnpm dev`.");
   process.exit(1);
 }
 

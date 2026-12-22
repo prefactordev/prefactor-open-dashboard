@@ -8,6 +8,8 @@
 # Exact version, never "22" or "latest", so upgrades only arrive as a diff.
 # Keep the major in step with CI and the Dockerfile.
 node = "22.24.0"
+# Keep in step with "packageManager" in package.json.
+pnpm = "12.29.0"
 
 [settings]
 # Check every download against the SHA-256 recorded in mise.lock.

@@ -14,15 +14,19 @@
 # The /data volume keeps the cache and saved token across restarts; without
 # it every start re-backfills your whole history.
 
-FROM node:22-alpine AS build
+# Pinned by digest: a tag can be re-pointed at a different image, a digest can't.
+# Dependabot updates both FROM lines.
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Corepack ships with Node 22. It installs the pnpm version named in
+# package.json's "packageManager" and checks the registry signature.
+RUN corepack enable && pnpm install --frozen-lockfile
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src ./src
-RUN npx tsc --noEmit && npx vite build
+RUN pnpm build
 
-FROM node:22-alpine
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
 WORKDIR /app
 ENV NODE_ENV=production \
     DATA_DIR=/data \

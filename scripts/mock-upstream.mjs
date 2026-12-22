@@ -1,7 +1,7 @@
 // Synthetic Prefactor Platform API — a faithful, deterministic stand-in for
 // the real upstream, used two ways:
 //
-//   - `npm run demo` boots it next to the dashboard so anyone can see every
+//   - `pnpm demo` boots it next to the dashboard so anyone can see every
 //     tab working with realistic data, no Prefactor account required.
 //   - The API regression tests (tests/api.test.mjs) boot the dashboard server
 //     against it and assert the /api/* contract never drifts.

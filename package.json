@@ -22,12 +22,12 @@
     "url": "https://github.com/prefactordev/prefactor-open-dashboard/issues"
   },
   "type": "module",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "server": "node server.mjs",
     "build": "tsc --noEmit && vite build",
-    "prestart": "node scripts/ensure-build.mjs",
-    "start": "node server.mjs",
+    "start": "node scripts/ensure-build.mjs && node server.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -38,7 +38,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "shots": "node scripts/screenshots.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test:coverage",
     "demo": "node scripts/demo.mjs"
   },
   "engines": {

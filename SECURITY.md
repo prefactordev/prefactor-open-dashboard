@@ -8,7 +8,7 @@ This dashboard holds a Prefactor admin API token and displays everything your ag
 
 ## Supported versions
 
-Only the latest release/`main` is supported. There is no LTS branch — updates are cheap (`git pull && npm install && npm start`).
+Only the latest release/`main` is supported. There is no LTS branch — updates are cheap (`git pull && pnpm install && pnpm start`).
 
 ## The security model, so you know what's a bug
 
