@@ -1,0 +1,17 @@
+# Toolchain for working on this repo: https://mise.jdx.dev
+# Run `mise trust && mise install` to get exactly the Node that mise.lock pins.
+#
+# To bump Node: change the version here, run `mise lock`, and
+# review the mise.lock diff (every URL must be on nodejs.org).
+
+[tools]
+# Exact version, never "22" or "latest", so upgrades only arrive as a diff.
+# Keep the major in step with CI and the Dockerfile.
+node = "22.24.0"
+
+[settings]
+# Check every download against the SHA-256 recorded in mise.lock.
+lockfile = true
+# Platforms with official Node builds. Leaves out musl, whose builds come from
+# unofficial-builds.nodejs.org.
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "windows-x64"]

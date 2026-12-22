@@ -11,6 +11,8 @@ npm install
 npm run demo     # full dashboard on http://localhost:8788 with synthetic data — no account needed
 ```
 
+The Node version is pinned in `mise.toml`, with checksums in `mise.lock`. If you use [mise](https://mise.jdx.dev), read `mise.toml`, then run `mise trust && mise install` before `npm install`. mise is optional: any Node that satisfies `engines` in `package.json` can run the app, and `.nvmrc` still works for nvm.
+
 `npm run demo` boots a synthetic Prefactor API (`scripts/mock-upstream.mjs`) and points the dashboard at it, so every tab has data. To develop against a real account instead, use `npm run dev` (Vite with live reload on :5173) with your token in `.env` or the Admin panel.
 
 ## Before you open a PR
